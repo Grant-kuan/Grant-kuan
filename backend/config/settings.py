@@ -67,8 +67,10 @@ ASGI_APPLICATION = "config.asgi.application"
 database_options = {
     "NAME": os.environ.get("DB_NAME", "backend").strip(),
     "USER": os.environ.get("DB_USER", "root").strip(),
-    "PASSWORD": os.environ.get("DB_PASSWORD", "***REMOVED***"),
-    "HOST": os.environ.get("DB_HOST", "120.55.12.171").strip(),
+    # 不在代码中内置任何密码或公网主机：缺失时由下方校验拒绝启动，
+    # 本地/生产均通过 .env 注入（本地经 SSH 隧道，HOST=127.0.0.1）。
+    "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+    "HOST": os.environ.get("DB_HOST", "127.0.0.1").strip(),
     "PORT": os.environ.get("DB_PORT", "3306").strip(),
 }
 missing_database_options = [

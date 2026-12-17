@@ -185,13 +185,15 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertEqual(database["OPTIONS"], {"charset": "utf8mb4"})
 
     def test_database_options_fall_back_to_defaults(self):
-        module, _ = _load_settings({"DJANGO_DEBUG": "1"})
+        # 显式提供密码以通过“必填凭据”校验；NAME/USER/HOST/PORT 均走代码默认值。
+        # 密码默认值为空字符串，其“缺失即报错”由 test_missing_required_* 覆盖。
+        module, _ = _load_settings({"DJANGO_DEBUG": "1", "DB_PASSWORD": "test-only"})
 
         database = module.DATABASES["default"]
         self.assertEqual(database["NAME"], "backend")
         self.assertEqual(database["USER"], "root")
-        self.assertEqual(database["PASSWORD"], "***REMOVED***")
-        self.assertEqual(database["HOST"], "120.55.12.171")
+        self.assertEqual(database["PASSWORD"], "test-only")
+        self.assertEqual(database["HOST"], "127.0.0.1")
         self.assertEqual(database["PORT"], "3306")
         self.assertEqual(database["CONN_MAX_AGE"], 60)
 
@@ -200,6 +202,9 @@ class SettingsConfigurationTests(unittest.TestCase):
 
         for option in ("NAME", "USER", "PASSWORD"):
             with self.subTest(option=option):
+                # 置为空字符串而非删除键：os.environ.get(key, default) 在键存在
+                # 但值为空时返回 ""，从而触发缺失校验；若删除键，NAME/USER 会
+                # 回退到非空代码默认值（backend/root）而无法触发。
                 env = _environment(**{env_keys[option]: ""})
                 with self.assertRaisesRegex(
                     ImproperlyConfigured,
