@@ -1,0 +1,239 @@
+<template>
+  <view class="add-page">
+    <nav-bar title="记一笔" :show-back="true" />
+
+    <view
+      class="add-body"
+      :style="{ paddingBottom: 180 + safeAreaBottom + 'px' }"
+      @click="closeDropdown"
+    >
+      <!-- 收支类型切换 -->
+      <view class="type-tabs">
+        <view
+          class="type-tab"
+          :class="{ 'is-active': form.type === 'expense' }"
+          @click="switchType('expense')"
+        >
+          <text>支出</text>
+        </view>
+        <view
+          class="type-tab"
+          :class="{ 'is-active': form.type === 'income' }"
+          @click="switchType('income')"
+        >
+          <text>收入</text>
+        </view>
+      </view>
+
+      <!-- 金额输入 -->
+      <view class="amount-card app-card">
+        <text class="amount-symbol">¥</text>
+        <input
+          class="amount-input"
+          type="digit"
+          :value="form.amount"
+          placeholder="0.00"
+          placeholder-class="amount-placeholder"
+          focus
+          @input="onAmountInput"
+        />
+      </view>
+
+      <!-- 分类网格 -->
+      <view class="block">
+        <text class="block-title">分类<text class="required-mark">*</text></text>
+        <view class="select-group">
+          <view class="select-control app-card" @click.stop="toggleDropdown('category')">
+            <view class="select-value">
+              <text class="select-icon">{{ selectedCategory?.icon || '📦' }}</text>
+              <text class="select-name">{{ selectedCategory?.name || '请选择分类' }}</text>
+            </view>
+            <text class="select-arrow" :class="{ 'is-open': activeDropdown === 'category' }">
+              ⌄
+            </text>
+          </view>
+          <view
+            v-if="activeDropdown === 'category'"
+            class="select-options app-card"
+            @click.stop
+          >
+            <view
+              v-for="category in currentCategories"
+              :key="category.id"
+              class="select-option"
+              :class="{ 'is-active': form.categoryId === category.id }"
+              @click="selectCategory(category.id)"
+            >
+              <text class="select-icon">{{ category.icon }}</text>
+              <text class="select-name">{{ category.name }}</text>
+              <text v-if="form.categoryId === category.id" class="select-check">✓</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 账户选择 -->
+      <view class="block">
+        <text class="block-title">账户<text class="required-mark">*</text></text>
+        <view class="select-group">
+          <view class="select-control app-card" @click.stop="toggleDropdown('account')">
+            <view class="select-value">
+              <text class="select-icon">{{ selectedAccount?.icon || '💰' }}</text>
+              <text class="select-name">{{ selectedAccount?.name || '请选择账户' }}</text>
+            </view>
+            <text class="select-arrow" :class="{ 'is-open': activeDropdown === 'account' }">
+              ⌄
+            </text>
+          </view>
+          <view
+            v-if="activeDropdown === 'account'"
+            class="select-options app-card"
+            @click.stop
+          >
+            <view
+              v-for="account in store.accounts"
+              :key="account.id"
+              class="select-option"
+              :class="{ 'is-active': form.accountId === account.id }"
+              @click="selectAccount(account.id)"
+            >
+              <text class="select-icon">{{ account.icon }}</text>
+              <text class="select-name">{{ account.name }}</text>
+              <text v-if="form.accountId === account.id" class="select-check">✓</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 日期 + 备注 -->
+      <view class="form-card app-card">
+        <picker mode="date" :value="form.date" :end="today" @change="onDateChange">
+          <view class="form-row">
+            <text class="form-row__label">日期</text>
+            <view class="form-row__value">
+              <text>{{ form.date }}</text>
+              <text class="form-row__arrow">›</text>
+            </view>
+          </view>
+        </picker>
+        <view class="form-row form-row--note">
+          <text class="form-row__label">备注</text>
+          <input
+            v-model="form.note"
+            class="form-row__input"
+            maxlength="60"
+            placeholder="添加备注（选填）"
+            placeholder-class="note-placeholder"
+          />
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部保存栏 -->
+    <view class="save-bar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
+      <button class="save-btn" @click="save">保存账单</button>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { reactive, computed, ref } from 'vue'
+import { store, addRecord } from '@/utils/store.js'
+import { toDateStr } from '@/utils/format.js'
+import { safeAreaBottom } from '@/utils/system.js'
+
+const today = toDateStr()
+
+const form = reactive({
+  type: 'expense',
+  amount: '',
+  categoryId: '',
+  accountId: store.accounts[0]?.id || '',
+  date: today,
+  note: '',
+})
+
+const expenseCategories = computed(() => store.categories.filter((c) => c.type === 'expense'))
+const incomeCategories = computed(() => store.categories.filter((c) => c.type === 'income'))
+const currentCategories = computed(() =>
+  form.type === 'expense' ? expenseCategories.value : incomeCategories.value,
+)
+const selectedCategory = computed(() =>
+  currentCategories.value.find((category) => category.id === form.categoryId),
+)
+const selectedAccount = computed(() =>
+  store.accounts.find((account) => account.id === form.accountId),
+)
+const activeDropdown = ref('')
+
+// 默认选中当前类型第一个分类
+if (!form.categoryId && currentCategories.value.length) {
+  form.categoryId = currentCategories.value[0].id
+}
+
+function switchType(type) {
+  form.type = type
+  closeDropdown()
+  const list = type === 'expense' ? expenseCategories.value : incomeCategories.value
+  if (!list.some((c) => c.id === form.categoryId)) {
+    form.categoryId = list[0]?.id || ''
+  }
+}
+
+function toggleDropdown(target) {
+  const hasOptions = target === 'category'
+    ? currentCategories.value.length > 0
+    : store.accounts.length > 0
+  if (!hasOptions) return
+  activeDropdown.value = activeDropdown.value === target ? '' : target
+}
+
+function closeDropdown() {
+  activeDropdown.value = ''
+}
+
+function selectCategory(id) {
+  form.categoryId = id
+  closeDropdown()
+}
+
+function selectAccount(id) {
+  form.accountId = id
+  closeDropdown()
+}
+
+function onAmountInput(event) {
+  let value = String(event.detail.value || '')
+  value = value.replace(/[^\d.]/g, '')
+  const parts = value.split('.')
+  if (parts.length > 2) {
+    value = `${parts[0]}.${parts.slice(1).join('')}`
+  }
+  const dotIndex = value.indexOf('.')
+  if (dotIndex !== -1 && value.length - dotIndex - 1 > 2) {
+    value = value.slice(0, dotIndex + 3)
+  }
+  form.amount = value
+}
+
+function onDateChange(event) {
+  form.date = event.detail.value
+}
+
+function save() {
+  const result = addRecord({ ...form })
+  if (!result.ok) {
+    uni.showToast({ title: result.message, icon: 'none' })
+    return
+  }
+  uni.showToast({ title: '记账成功', icon: 'success' })
+  setTimeout(() => {
+    uni.navigateBack({
+      delta: 1,
+      fail: () => uni.reLaunch({ url: '/pages/index/index' }),
+    })
+  }, 600)
+}
+</script>
+
+<style src="./add.css"></style>

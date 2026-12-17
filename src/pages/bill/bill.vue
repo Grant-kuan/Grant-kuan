@@ -1,0 +1,217 @@
+<template>
+  <view class="bill-page" :style="{ paddingBottom: 20 + safeAreaBottom + 'px' }">
+    <nav-bar title="账单" />
+
+    <view class="bill-body">
+      <!-- 月度汇总卡 -->
+      <view class="summary-card">
+        <view class="summary-head">
+          <picker mode="date" fields="month" :value="pickerMonth" @change="changeMonth">
+            <view class="month-picker">
+              <text>{{ monthText }}</text>
+              <text class="month-picker__arrow">▾</text>
+            </view>
+          </picker>
+          <view class="month-now" @click="backThisMonth">本月</view>
+        </view>
+        <view class="summary-grid">
+          <view class="summary-item">
+            <text class="summary-item__label">月度收入</text>
+            <text class="summary-item__value">¥{{ money(income) }}</text>
+          </view>
+          <view class="summary-item">
+            <text class="summary-item__label">月度支出</text>
+            <text class="summary-item__value">¥{{ money(expense) }}</text>
+          </view>
+          <view class="summary-item">
+            <text class="summary-item__label">月度结余</text>
+            <text class="summary-item__value">¥{{ money(balance) }}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 账户资产 -->
+      <scroll-view class="account-scroll" scroll-x :show-scrollbar="false">
+        <view class="account-row">
+          <view v-for="account in store.accounts" :key="account.id" class="account-card">
+            <text class="account-card__icon">{{ account.icon }}</text>
+            <text class="account-card__name">{{ account.name }}</text>
+            <text class="account-card__balance">¥{{ money(account.balance) }}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 收支筛选 -->
+      <view class="filter-tabs">
+        <view
+          v-for="tab in filters"
+          :key="tab.value"
+          class="filter-tab"
+          :class="{ 'is-active': filterType === tab.value }"
+          @click="filterType = tab.value"
+        >
+          {{ tab.label }}
+        </view>
+      </view>
+
+      <!-- 按日分组流水 -->
+      <view v-if="groups.length" class="day-groups">
+        <view v-for="group in groups" :key="group.date" class="day-group">
+          <view class="day-head">
+            <text class="day-head__date">{{ dateLabelWithWeek(group.date) }}</text>
+            <view class="day-head__sum">
+              <text v-if="group.income" class="day-sum day-sum--income">收 ¥{{ money(group.income) }}</text>
+              <text v-if="group.expense" class="day-sum day-sum--expense">支 ¥{{ money(group.expense) }}</text>
+            </view>
+          </view>
+
+          <view class="day-card">
+            <view
+              v-for="record in group.items"
+              :key="record.id"
+              class="record-row"
+              @click="onRecordTap(record)"
+            >
+              <view class="record-icon" :class="record.type">
+                <text>{{ record.categoryIcon }}</text>
+              </view>
+              <view class="record-main">
+                <text class="record-title">{{ record.categoryName }}</text>
+                <text class="record-sub">
+                  {{ record.accountName }}<text v-if="record.note"> · {{ record.note }}</text>
+                </text>
+              </view>
+              <text class="record-amount" :class="record.type">
+                {{ record.type === 'income' ? '+' : '-' }}¥{{ money(record.amount) }}
+              </text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <empty
+        v-else
+        icon="🗒️"
+        title="本月暂无账目"
+        desc="点击底部中间的 ＋ 按钮，记一笔吧"
+        action-text="记一笔"
+        @action="goAdd"
+      />
+
+      <view v-if="totalPages > 1" class="pagination">
+        <view
+          class="pagination__btn"
+          :class="{ 'is-disabled': currentPage === 1 }"
+          @click="goPreviousPage"
+        >
+          上一页
+        </view>
+        <text class="pagination__page">{{ currentPage }} / {{ totalPages }}</text>
+        <view
+          class="pagination__btn"
+          :class="{ 'is-disabled': currentPage === totalPages }"
+          @click="goNextPage"
+        >
+          下一页
+        </view>
+      </view>
+    </view>
+
+    <tab-bar current="bill" />
+  </view>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import {
+  store,
+  recordsOfMonth,
+  groupRecordsByDay,
+  monthIncome,
+  monthExpense,
+  monthBalance,
+  selectMonth,
+  deleteRecord,
+} from '@/utils/store.js'
+import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
+import { safeAreaBottom } from '@/utils/system.js'
+
+const filters = [
+  { value: 'all', label: '全部' },
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+]
+const filterType = ref('all')
+const PAGE_SIZE = 5
+const currentPage = ref(1)
+
+const monthText = computed(() => monthLabel(store.selectedMonth))
+const pickerMonth = computed(() => `${store.selectedMonth}-01`)
+
+const income = computed(() => monthIncome(store.selectedMonth))
+const expense = computed(() => monthExpense(store.selectedMonth))
+const balance = computed(() => monthBalance(store.selectedMonth))
+
+const monthRecords = computed(() => recordsOfMonth(store.selectedMonth))
+const filteredRecords = computed(() =>
+  filterType.value === 'all'
+    ? monthRecords.value
+    : monthRecords.value.filter((record) => record.type === filterType.value),
+)
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / PAGE_SIZE)))
+const pagedRecords = computed(() => {
+  const start = (currentPage.value - 1) * PAGE_SIZE
+  return filteredRecords.value.slice(start, start + PAGE_SIZE)
+})
+const groups = computed(() => groupRecordsByDay(pagedRecords.value))
+
+watch([filterType, () => store.selectedMonth], () => {
+  currentPage.value = 1
+})
+
+watch(totalPages, (pageCount) => {
+  if (currentPage.value > pageCount) currentPage.value = pageCount
+})
+
+function changeMonth(event) {
+  selectMonth(event.detail.value.slice(0, 7))
+}
+
+function backThisMonth() {
+  selectMonth(currentMonth())
+}
+
+function goPreviousPage() {
+  if (currentPage.value > 1) currentPage.value -= 1
+}
+
+function goNextPage() {
+  if (currentPage.value < totalPages.value) currentPage.value += 1
+}
+
+function goAdd() {
+  uni.navigateTo({ url: '/pages/add/add' })
+}
+
+function onRecordTap(record) {
+  uni.showActionSheet({
+    itemList: ['删除该笔记录'],
+    success: (res) => {
+      if (res.tapIndex !== 0) return
+      uni.showModal({
+        title: '删除确认',
+        content: `确定删除「${record.categoryName} ¥${money(record.amount)}」吗？删除后账户余额会同步回滚。`,
+        confirmText: '删除',
+        confirmColor: '#f5483b',
+        success: (modal) => {
+          if (!modal.confirm) return
+          const result = deleteRecord(record.id)
+          uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+        },
+      })
+    },
+  })
+}
+</script>
+
+<style src="./bill.css"></style>

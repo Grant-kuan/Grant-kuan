@@ -1,0 +1,43 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: 48rpx;
+  padding-right: 48rpx;
+}
+
+.empty__icon {
+  font-size: calc(88rpx + 3px);
+  line-height: 1;
+  margin-bottom: 24rpx;
+}
+
+.empty__title {
+  color: #5b6678;
+  font-size: calc(28rpx + 3px);
+  font-weight: 600;
+}
+
+.empty__desc {
+  margin-top: 12rpx;
+  color: #98a1af;
+  font-size: calc(24rpx + 3px);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.empty__btn {
+  margin-top: 32rpx;
+  padding: 0 56rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: var(--app-radius-pill);
+  background: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+  color: #ffffff;
+  font-size: calc(28rpx + 3px);
+  box-shadow: 0 10rpx 24rpx rgba(75, 121, 255, 0.28);
+}
+
+.empty__btn::after {
+  border: none;
+}

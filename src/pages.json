@@ -1,0 +1,108 @@
+{
+  "pages": [
+    {
+      "path": "pages/welcome/welcome",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "欢迎",
+        "backgroundColor": "#304f9d"
+      }
+    },
+    {
+      "path": "pages/auth/auth",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "登录",
+        "backgroundColor": "#4b79ff"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "记账备忘录",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/bill/bill",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "账单",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/stats/stats",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "统计",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/add/add",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "记一笔",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/budget/budget",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "预算",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/category/category",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "分类管理",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/category/detail",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "分类明细",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/notes/notes",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "记事本",
+        "backgroundColor": "#e8f0ff"
+      }
+    },
+    {
+      "path": "pages/notes/edit",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "写记事",
+        "backgroundColor": "#e8f0ff"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "记账备忘录",
+    "navigationBarBackgroundColor": "#e8f0ff",
+    "backgroundColor": "#e8f0ff",
+    "backgroundColorTop": "#e8f0ff",
+    "backgroundColorBottom": "#e8f0ff"
+  }
+}

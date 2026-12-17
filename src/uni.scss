@@ -1,0 +1,50 @@
+/**
+ * uni-app 内置常用样式变量（供插件/组件使用）
+ * 业务主题变量统一放在 src/styles/theme.css，通过 CSS 变量引用。
+ */
+
+/* 行为相关颜色 */
+$uni-color-primary: #4b79ff;
+$uni-color-success: #26a16d;
+$uni-color-warning: #ff9f2e;
+$uni-color-error: #f5483b;
+
+/* 文字基本颜色 */
+$uni-text-color: #1d2b40;
+$uni-text-color-inverse: #ffffff;
+$uni-text-color-grey: #98a1af;
+$uni-text-color-placeholder: #b6bdc9;
+$uni-text-color-disable: #c0c4cc;
+
+/* 背景颜色 */
+$uni-bg-color: #ffffff;
+$uni-bg-color-grey: #f5f6f8;
+$uni-bg-color-hover: #f1f3f7;
+$uni-bg-color-mask: rgba(20, 29, 45, 0.45);
+
+/* 边框颜色 */
+$uni-border-color: #e8ebf0;
+
+/* 尺寸变量 */
+$uni-font-size-sm: 22rpx;
+$uni-font-size-base: 26rpx;
+$uni-font-size-lg: 30rpx;
+
+$uni-img-size-sm: 40rpx;
+$uni-img-size-base: 52rpx;
+$uni-img-size-lg: 80rpx;
+
+$uni-border-radius-sm: 12rpx;
+$uni-border-radius-base: 18rpx;
+$uni-border-radius-lg: 28rpx;
+$uni-border-radius-circle: 50%;
+
+$uni-spacing-row-sm: 10rpx;
+$uni-spacing-row-base: 20rpx;
+$uni-spacing-row-lg: 30rpx;
+
+$uni-spacing-col-sm: 8rpx;
+$uni-spacing-col-base: 16rpx;
+$uni-spacing-col-lg: 24rpx;
+
+$uni-opacity-disabled: 0.3;

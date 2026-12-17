@@ -1,0 +1,228 @@
+.add-page {
+  min-height: 100vh;
+  background: #f5f6f8;
+}
+
+.add-body {
+  padding: 20rpx 24rpx 0;
+}
+
+/* ===== 类型切换 ===== */
+.type-tabs {
+  display: flex;
+  height: 88rpx;
+  padding: 8rpx;
+  box-sizing: border-box;
+  border-radius: 22rpx;
+  background: #eceff4;
+}
+
+.type-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16rpx;
+  color: #7d8796;
+  font-size: calc(30rpx + 3px);
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.type-tab.is-active {
+  background: #ffffff;
+  color: #4b79ff;
+  box-shadow: 0 6rpx 16rpx rgba(39, 61, 100, 0.1);
+}
+
+/* ===== 金额输入 ===== */
+.amount-card {
+  margin-top: 24rpx;
+  padding: 36rpx 32rpx;
+  display: flex;
+  align-items: center;
+}
+
+.amount-symbol {
+  color: #1d2b40;
+  font-size: calc(48rpx + 3px);
+  font-weight: 700;
+  margin-right: 16rpx;
+}
+
+.amount-input {
+  flex: 1;
+  min-width: 0;
+  height: 80rpx;
+  color: #1d2b40;
+  font-size: calc(64rpx + 3px);
+  font-weight: 700;
+  letter-spacing: 1rpx;
+}
+
+.amount-placeholder {
+  color: #c4cad4;
+  font-weight: 600;
+}
+
+/* ===== 区块 ===== */
+.block {
+  margin-top: 32rpx;
+}
+
+.block-title {
+  display: block;
+  margin: 0 8rpx 18rpx;
+  color: #1d2b40;
+  font-size: calc(30rpx + 3px);
+  font-weight: 700;
+}
+
+.required-mark {
+  margin-left: 4rpx;
+  color: #f5483b;
+}
+
+/* ===== 分类与账户下拉选择 ===== */
+.select-options {
+  margin-top: 8rpx;
+  padding: 8rpx;
+  border-radius: 20rpx;
+}
+
+.select-option {
+  min-height: 80rpx;
+  padding: 0 16rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 14rpx;
+}
+
+.select-option.is-active {
+  background: #e8f0ff;
+}
+
+.select-control {
+  min-height: 88rpx;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 20rpx;
+}
+
+.select-value {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.select-icon {
+  margin-right: 14rpx;
+  font-size: calc(34rpx + 3px);
+}
+
+.select-name {
+  color: #29394f;
+  font-size: calc(28rpx + 3px);
+}
+
+.select-arrow {
+  margin-left: 16rpx;
+  color: #98a1af;
+  font-size: calc(34rpx + 3px);
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.select-arrow.is-open {
+  transform: rotate(180deg);
+}
+
+.select-check {
+  margin-left: auto;
+  color: #4b79ff;
+  font-size: calc(28rpx + 3px);
+  font-weight: 700;
+}
+
+/* ===== 日期备注表单 ===== */
+.form-card {
+  margin-top: 28rpx;
+  padding: 0 28rpx;
+}
+
+.form-row {
+  min-height: 104rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #f0f2f6;
+}
+
+.form-row--note {
+  border-bottom: none;
+}
+
+.form-row__label {
+  color: #1d2b40;
+  font-size: calc(28rpx + 3px);
+  font-weight: 600;
+}
+
+.form-row__value {
+  display: flex;
+  align-items: center;
+  color: #5b6678;
+  font-size: calc(27rpx + 3px);
+}
+
+.form-row__arrow {
+  margin-left: 10rpx;
+  color: #b6bdc9;
+  font-size: calc(36rpx + 3px);
+  line-height: 1;
+}
+
+.form-row__input {
+  flex: 1;
+  min-width: 0;
+  margin-left: 24rpx;
+  text-align: right;
+  color: #1d2b40;
+  font-size: calc(27rpx + 3px);
+}
+
+.note-placeholder {
+  color: #b6bdc9;
+}
+
+/* ===== 底部保存栏 ===== */
+.save-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99;
+  padding: 16rpx 32rpx 20rpx;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-top: 1rpx solid #eef0f4;
+}
+
+.save-btn {
+  width: 100%;
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: var(--app-radius-pill);
+  background: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+  color: #ffffff;
+  font-size: calc(31rpx + 3px);
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  box-shadow: 0 14rpx 30rpx rgba(75, 121, 255, 0.34);
+}
+
+.save-btn::after {
+  border: none;
+}

@@ -1,0 +1,289 @@
+.bill-page {
+  min-height: 100vh;
+  background: #f5f6f8;
+}
+
+.bill-body {
+  padding: 20rpx 24rpx 40rpx;
+}
+
+/* ===== 月度汇总卡 ===== */
+.summary-card {
+  padding: 30rpx 28rpx 28rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+  color: #ffffff;
+  box-shadow: 0 16rpx 36rpx rgba(67, 117, 247, 0.22);
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-picker {
+  display: flex;
+  align-items: center;
+  color: #ffffff;
+  font-size: calc(32rpx + 3px);
+  font-weight: 700;
+}
+
+.month-picker__arrow {
+  margin-left: 10rpx;
+  font-size: calc(28rpx + 3px);
+  opacity: 0.9;
+}
+
+.month-now {
+  padding: 8rpx 24rpx;
+  border-radius: var(--app-radius-pill);
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: calc(23rpx + 3px);
+}
+
+.summary-grid {
+  margin-top: 26rpx;
+  display: flex;
+  gap: 12rpx;
+}
+
+.summary-item {
+  flex: 1;
+  min-width: 0;
+  padding: 18rpx 14rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-item__label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: calc(22rpx + 3px);
+}
+
+.summary-item__value {
+  margin-top: 8rpx;
+  color: #ffffff;
+  font-size: calc(28rpx + 3px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ===== 账户资产 ===== */
+.account-scroll {
+  margin-top: 24rpx;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.account-row {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 16rpx;
+  padding: 4rpx 4rpx 12rpx;
+}
+
+.account-card {
+  flex: 1;
+  min-width: 0;
+  padding: 22rpx 20rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: #ffffff;
+  box-shadow: 0 8rpx 24rpx rgba(39, 61, 100, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.account-card__icon {
+  font-size: calc(36rpx + 3px);
+}
+
+.account-card__name {
+  margin-top: 10rpx;
+  color: #5b6678;
+  font-size: calc(23rpx + 3px);
+}
+
+.account-card__balance {
+  margin-top: 6rpx;
+  color: #1d2b40;
+  font-size: calc(28rpx + 3px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ===== 筛选 ===== */
+.filter-tabs {
+  margin: 26rpx 0 22rpx;
+  display: flex;
+  padding: 6rpx;
+  border-radius: var(--app-radius-pill);
+  background: #eceff4;
+}
+
+.filter-tab {
+  flex: 1;
+  height: 64rpx;
+  line-height: 64rpx;
+  text-align: center;
+  border-radius: var(--app-radius-pill);
+  color: #7d8796;
+  font-size: calc(26rpx + 3px);
+  font-weight: 600;
+  transition: all 0.18s ease;
+}
+
+.filter-tab.is-active {
+  background: #ffffff;
+  color: #4b79ff;
+  box-shadow: 0 6rpx 14rpx rgba(39, 61, 100, 0.1);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24rpx;
+}
+
+.pagination__btn {
+  min-width: 132rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  text-align: center;
+  border-radius: var(--app-radius-pill);
+  background: #ffffff;
+  color: #4b79ff;
+  font-size: calc(24rpx + 3px);
+  font-weight: 600;
+  box-shadow: 0 6rpx 18rpx rgba(39, 61, 100, 0.05);
+}
+
+.pagination__btn.is-disabled {
+  color: #b7bec8;
+  background: #eef0f4;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.pagination__page {
+  color: #5b6678;
+  font-size: calc(24rpx + 3px);
+  font-weight: 600;
+}
+
+/* ===== 分组流水 ===== */
+.day-group {
+  margin-bottom: 24rpx;
+}
+
+.day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10rpx 14rpx;
+}
+
+.day-head__date {
+  color: #5b6678;
+  font-size: calc(25rpx + 3px);
+  font-weight: 600;
+}
+
+.day-head__sum {
+  display: flex;
+  gap: 18rpx;
+}
+
+.day-sum {
+  font-size: calc(22rpx + 3px);
+}
+
+.day-sum--income {
+  color: #26a16d;
+}
+
+.day-sum--expense {
+  color: #98a1af;
+}
+
+.day-card {
+  padding: 0 26rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 8rpx 24rpx rgba(39, 61, 100, 0.05);
+}
+
+.record-row {
+  min-height: 112rpx;
+  display: flex;
+  align-items: center;
+  border-bottom: 1rpx solid #edf0f4;
+}
+
+.record-row:last-child {
+  border-bottom: none;
+}
+
+.record-icon {
+  width: 70rpx;
+  height: 70rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(36rpx + 3px);
+  flex-shrink: 0;
+}
+
+.record-icon.expense {
+  background: #fff1e9;
+}
+
+.record-icon.income {
+  background: #e8f7ef;
+}
+
+.record-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: 18rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.record-title {
+  color: #29394f;
+  font-size: calc(29rpx + 3px);
+  font-weight: 600;
+}
+
+.record-sub {
+  margin-top: 6rpx;
+  color: #a0a8b5;
+  font-size: calc(23rpx + 3px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.record-amount {
+  margin-left: 12rpx;
+  font-size: calc(30rpx + 3px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.record-amount.expense {
+  color: #3d4c61;
+}
+
+.record-amount.income {
+  color: #26a16d;
+}

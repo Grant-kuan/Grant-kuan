@@ -1,0 +1,163 @@
+.detail-page {
+  min-height: 100vh;
+  background: #f5f6f8;
+}
+
+.detail-body {
+  padding: 20rpx 24rpx 60rpx;
+}
+
+.hero-card {
+  padding: 32rpx 28rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+  color: #ffffff;
+  box-shadow: 0 16rpx 36rpx rgba(67, 117, 247, 0.22);
+  display: flex;
+  align-items: center;
+}
+
+.hero-icon {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(52rpx + 3px);
+  flex-shrink: 0;
+}
+
+.hero-info {
+  flex: 1;
+  min-width: 0;
+  margin-left: 22rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-name {
+  font-size: calc(34rpx + 3px);
+  font-weight: 700;
+}
+
+.hero-meta {
+  margin-top: 8rpx;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: calc(23rpx + 3px);
+}
+
+.hero-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.hero-amount__label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: calc(22rpx + 3px);
+}
+
+.hero-amount__value {
+  margin-top: 6rpx;
+  font-size: calc(38rpx + 3px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hero-amount__value.income {
+  color: #d9ffe9;
+}
+
+.month-bar {
+  margin: 24rpx 4rpx 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-picker {
+  display: flex;
+  align-items: center;
+  color: #1d2b40;
+  font-size: calc(30rpx + 3px);
+  font-weight: 700;
+}
+
+.month-picker__arrow {
+  margin-left: 10rpx;
+  color: #98a1af;
+}
+
+.month-now {
+  padding: 8rpx 24rpx;
+  border-radius: var(--app-radius-pill);
+  background: #ffffff;
+  color: #4b79ff;
+  font-size: calc(23rpx + 3px);
+  font-weight: 600;
+}
+
+.record-card {
+  padding: 0 26rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 8rpx 24rpx rgba(39, 61, 100, 0.05);
+}
+
+.record-row {
+  padding: 26rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1rpx solid #edf0f4;
+}
+
+.record-row:last-child {
+  border-bottom: none;
+}
+
+.record-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.record-date {
+  color: #29394f;
+  font-size: calc(28rpx + 3px);
+  font-weight: 600;
+}
+
+.record-note {
+  margin-top: 6rpx;
+  color: #5b6678;
+  font-size: calc(24rpx + 3px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.record-account {
+  margin-top: 6rpx;
+  color: #a0a8b5;
+  font-size: calc(22rpx + 3px);
+}
+
+.record-amount {
+  margin-left: 16rpx;
+  font-size: calc(30rpx + 3px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.record-amount.expense {
+  color: #3d4c61;
+}
+
+.record-amount.income {
+  color: #26a16d;
+}

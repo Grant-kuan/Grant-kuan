@@ -1,0 +1,168 @@
+/**
+ * 全局设计令牌（Design Tokens）
+ * 页面和组件通过 var(--app-*) 引用，保持配色、圆角和阴影统一。
+ * 配色与 pages.json 的导航栏背景和首页主色渐变保持一致。
+ */
+
+page {
+  --app-background: #f5f6f8;
+  --app-white: #ffffff;
+
+  --app-primary: #4b79ff;
+  --app-primary-2: #739bff;
+  --app-primary-soft: #e8f0ff;
+  --app-primary-gradient: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+
+  --app-income: #26a16d;
+  --app-income-soft: #e8f7ef;
+  --app-expense: #f07850;
+  --app-expense-soft: #fff1e9;
+  --app-danger: #f5483b;
+  --app-warning: #ff9f2e;
+
+  --app-text: #1d2b40;
+  --app-text-2: #5b6678;
+  --app-text-3: #98a1af;
+  --app-border: #e8ebf0;
+
+  --app-radius-sm: 16rpx;
+  --app-radius-md: 24rpx;
+  --app-radius-lg: 32rpx;
+  --app-radius-pill: 8px;
+
+  --app-shadow-card: 0 8rpx 24rpx rgba(39, 61, 100, 0.05);
+  --app-shadow-primary: 0 14rpx 32rpx rgba(67, 117, 247, 0.22);
+  --app-shadow-float: 0 10rpx 30rpx rgba(39, 61, 100, 0.12);
+
+  background-color: var(--app-background);
+  color: var(--app-text);
+  font-family: "Kaiti SC", "KaiTi", "STKaiti", "妤蜂綋", serif;
+  font-size: calc(28rpx + 3px);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* H5 端兜底：:root / uni-page-body 同样注入变量 */
+:root,
+uni-page-body {
+  font-family: "Kaiti SC", "KaiTi", "STKaiti", "妤蜂綋", serif;
+  --app-background: #f5f6f8;
+  --app-white: #ffffff;
+  --app-primary: #4b79ff;
+  --app-primary-2: #739bff;
+  --app-primary-soft: #e8f0ff;
+  --app-primary-gradient: linear-gradient(120deg, #4b79ff 0%, #739bff 100%);
+  --app-income: #26a16d;
+  --app-income-soft: #e8f7ef;
+  --app-expense: #f07850;
+  --app-expense-soft: #fff1e9;
+  --app-danger: #f5483b;
+  --app-warning: #ff9f2e;
+  --app-text: #1d2b40;
+  --app-text-2: #5b6678;
+  --app-text-3: #98a1af;
+  --app-border: #e8ebf0;
+  --app-radius-sm: 16rpx;
+  --app-radius-md: 24rpx;
+  --app-radius-lg: 32rpx;
+  --app-radius-pill: 8px;
+  --app-shadow-card: 0 8rpx 24rpx rgba(39, 61, 100, 0.05);
+  --app-shadow-primary: 0 14rpx 32rpx rgba(67, 117, 247, 0.22);
+  --app-shadow-float: 0 10rpx 30rpx rgba(39, 61, 100, 0.12);
+}
+
+/* 桌面浏览器预览时使用手机宽度居中，避免页面铺满整个桌面 */
+@media (min-width: 768px) {
+  uni-page-body {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    box-shadow: 0 0 32rpx rgba(39, 61, 100, 0.08);
+  }
+
+  /* 固定定位元素默认相对视口；需要时显式居中到手机宽度容器 */
+  uni-page-body .nav-bar,
+  uni-page-body .tab-bar,
+  uni-page-body .save-bar,
+  uni-page-body .add-bar,
+  uni-page-body .modal-mask {
+    left: 50% !important;
+    right: auto !important;
+    width: 100%;
+    max-width: 480px;
+    transform: translateX(-50%) !important;
+  }
+
+  uni-page-body .fab {
+    right: calc(50vw - 240px + 36rpx) !important;
+  }
+}
+
+/* ===== 通用工具类 ===== */
+.app-card {
+  background: var(--app-white);
+  border-radius: var(--app-radius-lg);
+  box-shadow: var(--app-shadow-card);
+}
+
+/* 全局可交互控件的桌面鼠标样式 */
+button,
+picker,
+uni-picker,
+switch,
+uni-switch,
+.nav-bar__back,
+.tab-item,
+.tab-add,
+.auth-tab,
+.auth-eye,
+.month-picker,
+.month-now,
+.type-tab,
+.select-control,
+.select-option,
+.filter-tab,
+.seg-item,
+.record-row,
+.pagination__btn,
+.trend-col,
+.home-avatar,
+.asset-card,
+.quick-item,
+.notes-entry,
+.budget-mini,
+.section-head__more,
+.user-edit,
+.menu-row,
+.stat-card,
+.section-add,
+.account-row,
+.modal-mask,
+.modal-close,
+.modal-btn,
+.account-icon-item,
+.welcome-button,
+.search-clear,
+.cat-chip,
+.note-card,
+.note-pin,
+.fab,
+.cat-manage-del,
+.emoji-item,
+.nav-delete,
+.color-dot,
+.set-btn,
+.history-row,
+.cat-row,
+.cat-delete,
+.add-btn,
+.empty__btn {
+  cursor: pointer;
+}
+
+button:disabled,
+button[disabled],
+.pagination__btn.is-disabled {
+  cursor: not-allowed;
+}
+
