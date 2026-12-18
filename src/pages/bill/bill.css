@@ -44,6 +44,22 @@
   font-size: calc(23rpx + 3px);
 }
 
+/* #ifdef H5 */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.head-action {
+  padding: 8rpx 24rpx;
+  border-radius: var(--app-radius-pill);
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: calc(23rpx + 3px);
+}
+/* #endif */
+
 .summary-grid {
   margin-top: 26rpx;
   display: flex;

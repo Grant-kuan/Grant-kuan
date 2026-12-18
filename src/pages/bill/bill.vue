@@ -12,7 +12,12 @@
               <text class="month-picker__arrow">▾</text>
             </view>
           </picker>
-          <view class="month-now" @click="backThisMonth">本月</view>
+          <view class="head-actions">
+            <!-- #ifdef H5 -->
+            <view class="head-action" @click="onExportBill">导出 Excel</view>
+            <!-- #endif -->
+            <view class="month-now" @click="backThisMonth">本月</view>
+          </view>
         </view>
         <view class="summary-grid">
           <view class="summary-item">
@@ -180,6 +185,23 @@ function changeMonth(event) {
 function backThisMonth() {
   selectMonth(currentMonth())
 }
+
+// #ifdef H5
+async function onExportBill() {
+  if (!monthRecords.value.length) {
+    uni.showToast({ title: '本月暂无账目，无法导出', icon: 'none' })
+    return
+  }
+  try {
+    const { exportBillToExcel } = await import('@/utils/exportBill.js')
+    const result = exportBillToExcel(monthRecords.value, store.selectedMonth)
+    uni.showToast({ title: result.message, icon: 'success' })
+  } catch (error) {
+    console.warn('[bill] 导出 Excel 失败', error)
+    uni.showToast({ title: '导出失败，请重试', icon: 'none' })
+  }
+}
+// #endif
 
 function goPreviousPage() {
   if (currentPage.value > 1) currentPage.value -= 1
