@@ -305,7 +305,7 @@ Remove-Item scripts\.smoke-bundle.mjs
   ```
 
 - [ ] 检查构建产物没有 `localhost`、开发机局域网 IP、调试 API 地址或服务端密钥。
-- [ ] 部署 H5 到 HTTPS 网站，并确认前端来源已加入后端 CORS 白名单。
+- [ ] 部署 H5 静态站点：把 `dist/build/h5` 上传到服务器目录（如 `/opt/grant/h5`），Nginx 用 `root` 托管 `/`（`try_files $uri $uri/ /index.html`，hash 路由兜底）、`/assets/` 直出 JS/CSS；H5 图片随 `collectstatic` 一并由 `/static/` 提供。同源部署（H5 与 API 同域）时前端不带跨域 Origin，无需额外 CORS 放行；若使用独立 H5 域名，需把该 Origin 加入 `CORS_ALLOWED_ORIGINS`。
 - [ ] 微信公众平台配置与生产 API 一致的 HTTPS 服务器域名；生产构建前确认 `src/manifest.json` 中的 AppID 属于目标小程序，并关闭开发用 URL 校验豁免设置。
 - [ ] 从真实网络环境分别验证 H5、微信开发者工具和已发布小程序的注册、登录、快照读取/写入及登出行为。
 
