@@ -93,6 +93,11 @@ DATABASES = {
 
 AUTH_USER_MODEL = "backend_api.Account"
 AUTH_PASSWORD_VALIDATORS = []
+
+# 微信小程序登录（jscode2session）。AppID / AppSecret 从环境变量读取，
+# 不写入仓库；未配置时微信登录接口返回配置错误，不影响手机号密码登录。
+WECHAT_APPID = os.environ.get("WECHAT_APPID", "").strip()
+WECHAT_APPSECRET = os.environ.get("WECHAT_APPSECRET", "").strip()
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = "Asia/Shanghai"
 USE_I18N = True

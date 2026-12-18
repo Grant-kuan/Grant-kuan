@@ -2,6 +2,7 @@ import json
 import hashlib
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.contrib.sessions.backends.db import SessionStore
@@ -11,6 +12,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import Client, TestCase
 
 from .models import Account, ApiToken, BackendSettings, FinanceSnapshot, FrontendUser
+from . import wechat
 
 
 class FrontendApiTests(TestCase):
@@ -570,3 +572,53 @@ class FrontendApiTests(TestCase):
         account = Account.objects.get(pk=user_id)
         self.assertFalse(account.legacy_salt)
         self.assertFalse(account.legacy_password_hash)
+
+    def test_wechat_login_creates_and_reuses_account_by_openid(self):
+        openid = "oX9example-openid-0001"
+        session = {"openid": openid, "unionid": "unionid-1", "session_key": "sk"}
+
+        with patch("backend_api.wechat.code2session") as mock_code:
+            mock_code.return_value = session
+            first = self.post_json("/api/v1/auth/wechat/login/", {"code": "code-1"})
+        self.assertEqual(first.status_code, 200)
+        first_body = first.json()
+        self.assertEqual(first_body["user"]["openid"], openid)
+        self.assertEqual(first_body["user"]["authType"], "wechat")
+        self.assertEqual(first_body["user"]["phone"], "")
+        self.assertEqual(len(first_body["token"]), 64)
+
+        account = Account.objects.get(openid=openid)
+        self.assertIsNone(account.phone)
+        self.assertFalse(account.has_usable_password())
+
+        with patch("backend_api.wechat.code2session") as mock_code:
+            mock_code.return_value = session
+            second = self.post_json("/api/v1/auth/wechat/login/", {"code": "code-2"})
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["user"]["id"], account.id)
+        self.assertEqual(Account.objects.filter(openid=openid).count(), 1)
+
+    def test_wechat_login_rejects_missing_code(self):
+        with patch("backend_api.wechat.code2session") as mock_code:
+            mock_code.side_effect = wechat.WechatAuthError("缺少微信登录凭证 code")
+            response = self.post_json("/api/v1/auth/wechat/login/", {"code": ""})
+        self.assertEqual(response.status_code, 401)
+        mock_code.assert_called_once_with("")
+
+    def test_wechat_login_propagates_wechat_error(self):
+        with patch("backend_api.wechat.code2session") as mock_code:
+            mock_code.side_effect = wechat.WechatAuthError("微信登录凭证无效", errcode=40029)
+            response = self.post_json("/api/v1/auth/wechat/login/", {"code": "bad-code"})
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("凭证无效", response.json()["detail"])
+
+    def test_wechat_login_blocks_inactive_account(self):
+        openid = "oX9example-openid-0002"
+        account = Account.objects.create_wechat_user(openid, "unionid-2")
+        account.is_active = False
+        account.save(update_fields=["is_active"])
+
+        with patch("backend_api.wechat.code2session") as mock_code:
+            mock_code.return_value = {"openid": openid, "unionid": "unionid-2", "session_key": "sk"}
+            response = self.post_json("/api/v1/auth/wechat/login/", {"code": "code-3"})
+        self.assertEqual(response.status_code, 403)

@@ -216,7 +216,11 @@ const accountBalanceInput = ref('')
 const accountIconInput = ref('💰')
 const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
 
-const currentUsername = computed(() => auth.currentUser?.phone || '未登录')
+const currentUsername = computed(() => {
+  const user = auth.currentUser
+  if (!user) return '未登录'
+  return user.phone || store.profile.nickname || '微信用户'
+})
 const avatarText = computed(() => currentUsername.value)
 
 const statistics = computed(() => [

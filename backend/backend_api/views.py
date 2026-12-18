@@ -17,6 +17,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 
 from .models import Account, ApiToken, BackendSettings, FinanceSnapshot, FrontendUser
+from . import wechat
 
 
 PHONE_PATTERN = re.compile(r"^1[3-9]\d{9}$")
@@ -94,8 +95,9 @@ def admin_token_required(view):
 def user_payload(user):
     return {
         "id": user.id,
-        "phone": user.phone,
-        "authType": "password",
+        "phone": user.phone or "",
+        "openid": getattr(user, "openid", "") or "",
+        "authType": "wechat" if getattr(user, "openid", None) else "password",
         "createdAt": user.created_at.isoformat(),
     }
 
@@ -197,6 +199,35 @@ def login(request):
     token = create_api_token(user)
     sync_frontend_user(user)
     return JsonResponse({"ok": True, "user": user_payload(user), "token": token})
+
+
+@csrf_exempt
+@handle_body_errors
+def wechat_login(request):
+    """微信小程序静默登录：code 换 openid，按 openid 找/建账号并签发 token。"""
+    if request.method != "POST":
+        return json_error("请求方法不支持", status=405)
+    body = parse_body(request)
+    code = str(body.get("code") or "").strip()
+    try:
+        session = wechat.code2session(code)
+    except wechat.WechatAuthError as error:
+        return json_error(error.detail, status=401)
+
+    openid = session["openid"]
+    unionid = session["unionid"]
+    account = Account.objects.filter(openid=openid).first()
+    if account is None:
+        account = Account.objects.create_wechat_user(openid, unionid)
+    elif unionid and account.unionid != unionid:
+        account.unionid = unionid
+        account.save(update_fields=["unionid"])
+
+    if not account.is_active:
+        return json_error("账号已被禁用", status=403)
+
+    token = create_api_token(account)
+    return JsonResponse({"ok": True, "user": user_payload(account), "token": token})
 
 
 @admin_token_required

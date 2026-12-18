@@ -5,7 +5,6 @@ import {
   registerAccountApi,
   loginAccountApi,
   wechatAutoAuth,
-  wechatScanAuth,
 } from './api.js'
 
 const AUTH_STORAGE_KEY = 'grant_auth_v1'
@@ -68,18 +67,21 @@ function normalizeUsers(users) {
       (user) =>
         user &&
         user.id !== LEGACY_DEFAULT_USER_ID &&
-        (typeof user.phone === 'string' || typeof user.username === 'string') &&
+        (typeof user.phone === 'string' ||
+          typeof user.username === 'string' ||
+          typeof user.openid === 'string') &&
         (typeof user.passwordHash === 'string' || user.authType === 'wechat'),
     )
     .map((user) => ({
       id: String(user.id || genId()),
       phone: String(user.phone || user.username || '').trim(),
+      openid: String(user.openid || ''),
       passwordHash: user.passwordHash,
       salt: String(user.salt || ''),
       authType: user.authType === 'wechat' ? 'wechat' : 'password',
       createdAt: user.createdAt || new Date().toISOString(),
     }))
-    .filter((user) => user.phone)
+    .filter((user) => user.phone || user.openid)
 }
 
 function preserveLegacyDefaultData() {
@@ -241,11 +243,13 @@ function normalizeWechatResponse(response) {
   const user = payload && payload.user ? payload.user : payload
   if (!user || typeof user !== 'object') return null
   const phone = String(user.phone || user.mobile || '').trim()
-  if (!/^1[3-9]\d{9}$/.test(phone)) return null
+  const openid = String(user.openid || '').trim()
+  if (!phone && !openid) return null
   return {
     user: {
       id: String(user.id || genId()),
       phone,
+      openid,
       authType: 'wechat',
       passwordHash: '',
       salt: '',
@@ -262,7 +266,10 @@ function applyWechatResponse(response) {
   }
 
   const existing = auth.users.find(
-    (item) => item.id === normalized.user.id || item.phone === normalized.user.phone,
+    (item) =>
+      item.id === normalized.user.id ||
+      (normalized.user.openid && item.openid === normalized.user.openid) ||
+      (normalized.user.phone && item.phone === normalized.user.phone),
   )
   const user = existing
     ? {
@@ -287,38 +294,6 @@ function applyWechatResponse(response) {
   persist()
   persistSession()
   return { ok: true, message: '微信登录 / 注册成功', user }
-}
-
-export function scanWechatAuth() {
-  return new Promise((resolve) => {
-    if (!isWeChatEnvironment()) {
-      resolve({ ok: false, message: '请在微信环境中使用扫码' })
-      return
-    }
-    if (typeof uni.scanCode !== 'function') {
-      resolve({ ok: false, message: '当前微信环境不支持扫码' })
-      return
-    }
-
-    uni.scanCode({
-      onlyFromCamera: false,
-      scanType: ['qrCode'],
-      success: async (res) => {
-        const ticket = String(res.result || '').trim()
-        if (!ticket) {
-          resolve({ ok: false, message: '二维码内容为空' })
-          return
-        }
-        try {
-          const response = await wechatScanAuth(ticket)
-          resolve(applyWechatResponse(response))
-        } catch (error) {
-          resolve({ ok: false, message: error.message || '微信扫码登录失败' })
-        }
-      },
-      fail: () => resolve({ ok: false, message: '已取消扫码' }),
-    })
-  })
 }
 
 export function autoWechatAuth() {

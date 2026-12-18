@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/v1/health", views.health),
     re_path(r"^api/v1/auth/register/?$", views.register),
     re_path(r"^api/v1/auth/login/?$", views.login),
+    re_path(r"^api/v1/auth/wechat/login/?$", views.wechat_login),
     re_path(r"^api/v1/admin/overview/?$", views.admin_overview),
     re_path(r"^api/v1/admin/users/?$", views.admin_users),
     re_path(r"^api/v1/admin/users/(?P<user_id>[^/]+)/?$", views.admin_user_item),

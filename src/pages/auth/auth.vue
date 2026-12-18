@@ -74,12 +74,8 @@
           {{ mode === 'login' ? '登录并进入' : '注册并进入' }}
         </button>
 
-        <button v-if="weChatDetected" class="auth-wechat" @click="wechatScan">
-          微信扫码登录 / 注册
-        </button>
-
         <button v-if="weChatDetected" class="auth-wechat" @click="wechatAuto">
-          微信自动识别登录
+          微信一键登录
         </button>
         </view>
       </view>
@@ -93,7 +89,6 @@ import {
   loginAccount,
   registerAccount,
   isWeChatEnvironment,
-  scanWechatAuth,
   autoWechatAuth,
   applyBackendSession,
 } from '@/utils/auth.js'
@@ -141,14 +136,6 @@ async function enterApp() {
     uni.showToast({ title: result.message, icon: 'none' })
   }
   uni.reLaunch({ url: '/pages/index/index' })
-}
-
-async function wechatScan() {
-  uni.showLoading({ title: '正在扫码...' })
-  const result = await scanWechatAuth()
-  uni.hideLoading()
-  uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
-  if (result.ok) enterApp()
 }
 
 async function wechatAuto() {

@@ -118,11 +118,6 @@ export function loginAccountApi(phone, password) {
   return apiRequest('/auth/login/', { method: 'POST', data: { phone, password } })
 }
 
-/** 微信扫码登录 / 注册：后端校验二维码票据并返回账号与 token。 */
-export function wechatScanAuth(ticket) {
-  return apiRequest('/auth/wechat/scan/', { method: 'POST', data: { ticket } })
-}
-
 /** 微信小程序自动识别：后端使用 uni.login 返回的 code 获取账号。 */
 export function wechatAutoAuth(code) {
   return apiRequest('/auth/wechat/login/', { method: 'POST', data: { code } })

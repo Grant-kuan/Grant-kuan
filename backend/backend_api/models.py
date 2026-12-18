@@ -33,6 +33,20 @@ class AccountManager(BaseUserManager):
         account.save(using=self._db)
         return account
 
+    def create_wechat_user(self, openid, unionid=""):
+        """按微信 openid 创建独立账号：无手机号、不可用密码登录。"""
+        if not openid:
+            raise ValueError("openid 不能为空")
+        account = self.model(
+            username=f"wx_{openid}",
+            phone=None,
+            openid=openid,
+            unionid=unionid or "",
+        )
+        account.set_unusable_password()
+        account.save(using=self._db)
+        return account
+
     def create_superuser(self, phone, password=None, username=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
@@ -50,7 +64,9 @@ class Account(AbstractBaseUser, PermissionsMixin):
         unique=True,
         validators=[UnicodeUsernameValidator()],
     )
-    phone = models.CharField("手机号", max_length=11, unique=True)
+    phone = models.CharField("手机号", max_length=11, unique=True, null=True, blank=True)
+    openid = models.CharField("微信 openid", max_length=64, unique=True, null=True, blank=True)
+    unionid = models.CharField("微信 unionid", max_length=64, blank=True, default="")
     created_at = models.DateTimeField("注册时间", default=timezone.now)
     is_active = models.BooleanField("启用", default=True)
     is_staff = models.BooleanField("管理员", default=False)
@@ -58,7 +74,7 @@ class Account(AbstractBaseUser, PermissionsMixin):
     legacy_password_hash = models.CharField(max_length=256, blank=True)
 
     USERNAME_FIELD = "username"
-    REQUIRED_FIELDS = ["phone"]
+    REQUIRED_FIELDS = []
     objects = AccountManager()
 
     class Meta:
