@@ -96,7 +96,7 @@
       <view class="about-card app-card">
         <view class="about-row">
           <text class="about-name">记账备忘录</text>
-          <text class="about-version">v1.0.0</text>
+          <text class="about-version">{{ appVersion }}</text>
         </view>
       </view>
     </scroll-view>
@@ -204,6 +204,7 @@ import {
 } from '@/utils/auth.js'
 import { money } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+import manifest from '@/manifest.json'
 
 const showEdit = ref(false)
 const scrollTarget = ref('')
@@ -222,6 +223,7 @@ const currentUsername = computed(() => {
   return user.phone || store.profile.nickname || '微信用户'
 })
 const avatarText = computed(() => currentUsername.value)
+const appVersion = computed(() => `v${manifest.versionName || '1.0.0'}`)
 
 const statistics = computed(() => [
   { value: store.records.length, label: '流水笔数', target: 'records' },
