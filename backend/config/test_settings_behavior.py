@@ -261,7 +261,15 @@ class SettingsConfigurationTests(unittest.TestCase):
             ],
         )
         self.assertEqual(module.AUTH_USER_MODEL, "backend_api.Account")
-        self.assertEqual(module.AUTH_PASSWORD_VALIDATORS, [])
+        self.assertEqual(
+            [validator["NAME"] for validator in module.AUTH_PASSWORD_VALIDATORS],
+            [
+                "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+                "django.contrib.auth.password_validation.MinimumLengthValidator",
+                "django.contrib.auth.password_validation.CommonPasswordValidator",
+                "django.contrib.auth.password_validation.NumericPasswordValidator",
+            ],
+        )
         self.assertEqual(module.LANGUAGE_CODE, "zh-hans")
         self.assertEqual(module.TIME_ZONE, "Asia/Shanghai")
         self.assertIs(module.USE_I18N, True)

@@ -39,6 +39,9 @@ Grant/
 │   ├── dev-all.mjs              # 同时启动前后端
 │   ├── smoke-test.mjs           # 前端数据层冒烟测试
 │   └── uni-mock.mjs             # Node 测试用 uni API mock
+├── deploy/
+│   ├── grant.service            # gunicorn systemd 单元样例
+│   └── nginx-grant.conf         # Nginx HTTPS 反代与静态文件样例
 ├── src/
 │   ├── pages/                   # 欢迎、登录、首页、账单、统计等页面
 │   ├── components/              # 导航栏、底部栏、空状态组件
@@ -270,15 +273,15 @@ Remove-Item scripts\.smoke-bundle.mjs
 - [ ] 设置随机且唯一的 `DJANGO_SECRET_KEY`，`DJANGO_DEBUG=0`。
 - [ ] 将 `DJANGO_ALLOWED_HOSTS` 设置为实际 API 主机名（只填主机名，不带协议或路径）。
 - [ ] 设置 `FRONTEND_URL` 为实际 H5 网站的 HTTPS 地址。
-- [ ] 检查 `backend/config/settings.py`：当前文件仍含数据库连接默认凭据。上线前须移除这些硬编码默认值，改为缺少必需环境变量时直接报错，并轮换可能已暴露的数据库凭据。
-- [ ] 当前 `AUTH_PASSWORD_VALIDATORS` 为空；如后台允许创建用户或修改密码，上线前应配置并验证密码策略。
+- [x] 数据库凭据不再内置默认值：`DB_NAME`/`DB_USER`/`DB_PASSWORD` 均由环境变量注入，缺少必需项时直接拒绝启动；上线前仍需轮换可能已暴露的数据库凭据。
+- [x] 密码策略已启用 Django 内置校验器（用户相似度、最小长度 8、常见弱密码、纯数字），在后台创建用户/修改密码时生效。
 - [ ] 生产安全项已在 `settings.py` 按 `DJANGO_DEBUG=0` 自动启用：HTTPS 跳转、HSTS、安全 Cookie（`SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE`）、`X-Content-Type-Options`、`Referrer-Policy`，并通过 `SECURE_PROXY_SSL_HEADER` 识别反向代理转发的 `X-Forwarded-Proto`。上线前确认反代确实转发该头、未在公网暴露 HTTP；不要盲目信任其他代理头。
 - [ ] `CorsMiddleware` 已改为来源白名单：只有 `CORS_ALLOWED_ORIGINS` 内的来源才回显 `Access-Control-Allow-Origin`，陌生来源不下发跨域头。生产须把实际 H5 站点 HTTPS 地址写入 `CORS_ALLOWED_ORIGINS`，并用浏览器验证预检请求和 API 请求；小程序不带 Origin，不受此限制。
 
 ### 2. API 域名与 HTTPS
 
 - [ ] 将 `api.zxtselect.com` 的 DNS 指向后端入口，部署有效 TLS 证书，并从公网验证证书链和续期方式。
-- [ ] 反向代理只向公网开放 HTTPS；按平台需要代理到 Django WSGI 服务，不要在线上使用 `runserver` 或 `backend/run_dev.py` 作为生产进程。生产 WSGI 使用 `gunicorn`（已列入 `requirements.txt`），由进程守护/自动重启管理。
+- [ ] 反向代理只向公网开放 HTTPS；按平台需要代理到 Django WSGI 服务，不要在线上使用 `runserver` 或 `backend/run_dev.py` 作为生产进程。生产 WSGI 使用 `gunicorn`（已列入 `requirements.txt`），由 systemd 守护；仓库提供 `deploy/grant.service`（gunicorn 单元样例）与 `deploy/nginx-grant.conf`（Nginx 反代、`/static/` 直出与 HTTPS 样例），部署时按实际项目路径、用户与证书路径调整。
 - [ ] 防火墙仅开放必要端口；MySQL 端口不应对公网开放，只允许应用服务连接。
 - [ ] 配置日志、进程守护/自动重启、健康检查和数据库备份，并实际验证恢复流程。
 - [ ] `STATIC_ROOT` 已设为 `backend/staticfiles`；部署 Django Admin 前运行 `python backend\manage.py collectstatic --noinput` 收集静态文件，并由 Web 服务器/CDN 直接提供 `STATIC_ROOT` 下的文件。

@@ -1,0 +1,38 @@
+# systemd 单元：Gunicorn 运行 Django 后端（生产）。
+# 部署路径按实际调整：项目根 /opt/grant，后端 /opt/grant/backend，虚拟环境 /opt/grant/venv。
+# 安装：
+#   sudo cp deploy/grant.service /etc/systemd/system/grant.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now grant.service
+# 查看状态/日志：
+#   systemctl status grant.service
+#   journalctl -u grant.service -f
+
+[Unit]
+Description=Grant ledger Django backend (gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+# 专用非 root 用户运行；如不存在需先创建（useradd -r grant）。
+User=grant
+Group=grant
+WorkingDirectory=/opt/grant/backend
+# 从项目根的 .env 注入 DB / 微信 / Django 等环境变量。
+EnvironmentFile=/opt/grant/.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+# 仅监听本机回环，由 Nginx 反代；worker 数建议 = CPU 核数 * 2 + 1。
+ExecStart=/opt/grant/venv/bin/gunicorn \
+    --workers=3 \
+    --bind=127.0.0.1:8000 \
+    --access-logfile=- \
+    --error-logfile=- \
+    config.wsgi:application
+Restart=on-failure
+RestartSec=5
+# 基础安全加固（按需收紧）。
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

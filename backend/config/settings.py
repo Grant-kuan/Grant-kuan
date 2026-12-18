@@ -92,7 +92,21 @@ DATABASES = {
 }
 
 AUTH_USER_MODEL = "backend_api.Account"
-AUTH_PASSWORD_VALIDATORS = []
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+]
 
 # 微信小程序登录（jscode2session）。AppID / AppSecret 从环境变量读取，
 # 不写入仓库；未配置时微信登录接口返回配置错误，不影响手机号密码登录。
