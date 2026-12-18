@@ -7,14 +7,13 @@ import {
   wechatAutoAuth,
 } from './api.js'
 
-const AUTH_STORAGE_KEY = 'grant_auth_v1'
-const SESSION_STORAGE_KEY = 'grant_session_v1'
-const LEGACY_STORAGE_KEY = 'grant_finance_v1'
-const LEGACY_DEFAULT_USER_ID = 'legacy-default'
+// 旧版本写入过本地的凭据键，仅用于启动 / 退出时清理，代码不再写入这些键。
+const LEGACY_AUTH_KEY = 'grant_auth_v1'
+const LEGACY_SESSION_KEY = 'grant_session_v1'
+const LEGACY_TOKEN_KEY = 'grant_auth_token'
 
 export const auth = reactive({
   ready: false,
-  users: [],
   currentUser: null,
   backgroundImage: '',
 })
@@ -25,100 +24,24 @@ function genId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function persist() {
+/** 清理旧版本残留在本地的账号清单、会话与令牌（记账快照不在清理范围）。 */
+function clearLegacyCredentials() {
   try {
-    uni.setStorageSync(
-      AUTH_STORAGE_KEY,
-      JSON.stringify({
-        users: auth.users,
-        backgroundImage: auth.backgroundImage,
-      }),
-    )
+    uni.removeStorageSync(LEGACY_AUTH_KEY)
+    uni.removeStorageSync(LEGACY_SESSION_KEY)
+    uni.removeStorageSync(LEGACY_TOKEN_KEY)
   } catch (error) {
-    console.warn('[auth] 保存账号信息失败', error)
-  }
-}
-
-function persistSession() {
-  try {
-    if (auth.currentUser) {
-      uni.setStorageSync(SESSION_STORAGE_KEY, auth.currentUser.id)
-    } else {
-      uni.removeStorageSync(SESSION_STORAGE_KEY)
-    }
-  } catch (error) {
-    console.warn('[auth] 保存登录状态失败', error)
-  }
-}
-
-function removeUserLocalData(userId) {
-  try {
-    uni.removeStorageSync(getUserStorageKey(userId))
-    setToken('', userId)
-  } catch (error) {
-    console.warn('[auth] 清理旧账号数据失败', error)
-  }
-}
-
-function normalizeUsers(users) {
-  if (!Array.isArray(users)) return []
-  return users
-    .filter(
-      (user) =>
-        user &&
-        user.id !== LEGACY_DEFAULT_USER_ID &&
-        (typeof user.phone === 'string' ||
-          typeof user.username === 'string' ||
-          typeof user.openid === 'string') &&
-        (typeof user.passwordHash === 'string' || user.authType === 'wechat'),
-    )
-    .map((user) => ({
-      id: String(user.id || genId()),
-      phone: String(user.phone || user.username || '').trim(),
-      openid: String(user.openid || ''),
-      passwordHash: user.passwordHash,
-      salt: String(user.salt || ''),
-      authType: user.authType === 'wechat' ? 'wechat' : 'password',
-      createdAt: user.createdAt || new Date().toISOString(),
-    }))
-    .filter((user) => user.phone || user.openid)
-}
-
-function preserveLegacyDefaultData() {
-  try {
-    const defaultData = uni.getStorageSync(getUserStorageKey(LEGACY_DEFAULT_USER_ID))
-    if (defaultData && !uni.getStorageSync(LEGACY_STORAGE_KEY)) {
-      uni.setStorageSync(LEGACY_STORAGE_KEY, defaultData)
-    }
-    uni.removeStorageSync(getUserStorageKey(LEGACY_DEFAULT_USER_ID))
-  } catch (error) {
-    console.warn('[auth] 清理默认账号数据失败', error)
+    console.warn('[auth] 清理遗留凭据失败', error)
   }
 }
 
 export function initAuth(force = false) {
   if (initialized && !force) return
   initialized = true
-  try {
-    const raw = uni.getStorageSync(AUTH_STORAGE_KEY)
-    const data = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : {}
-    auth.users = normalizeUsers(data.users)
-    auth.backgroundImage = typeof data.backgroundImage === 'string' ? data.backgroundImage : ''
-
-    preserveLegacyDefaultData()
-    const sessionId = uni.getStorageSync(SESSION_STORAGE_KEY)
-    auth.currentUser =
-      sessionId === LEGACY_DEFAULT_USER_ID
-        ? null
-        : auth.users.find((user) => user.id === sessionId) || null
-    if (!auth.currentUser) uni.removeStorageSync(SESSION_STORAGE_KEY)
-    persist()
-  } catch (error) {
-    console.warn('[auth] 读取账号信息失败', error)
-    auth.users = []
-    auth.currentUser = null
-    auth.backgroundImage = ''
-  }
+  // 不恢复任何本地登录态：会话仅存活于内存，刷新 / 重进需重新登录。
+  clearLegacyCredentials()
+  auth.currentUser = null
+  auth.backgroundImage = ''
   auth.ready = true
 }
 
@@ -130,30 +53,31 @@ export function applyBackendSession({ token, userId, phone } = {}) {
   if (!token || !userId || !phone) {
     return { ok: false, message: '后端登录参数不完整' }
   }
-  const existing = auth.users.find((item) => item.id === userId || item.phone === phone)
   const user = {
     id: String(userId),
     phone: String(phone),
-    passwordHash: existing?.passwordHash || '',
-    salt: existing?.salt || '',
+    openid: '',
     authType: 'password',
-    createdAt: existing?.createdAt || new Date().toISOString(),
-  }
-  if (existing) {
-    const index = auth.users.findIndex((item) => item.id === existing.id)
-    auth.users.splice(index, 1, user)
-  } else {
-    auth.users.push(user)
+    createdAt: new Date().toISOString(),
   }
   auth.currentUser = user
   setToken(token, user.id)
-  persist()
-  persistSession()
   return { ok: true, message: '后端登录已接入', user }
 }
 
 export function getUserStorageKey(userId) {
   return `grant_finance_v1:${userId}`
+}
+
+function buildUserFromResponse(response, fallbackPhone = '') {
+  const payload = response && response.user ? response.user : response
+  return {
+    id: String(payload.id || genId()),
+    phone: String(payload.phone || fallbackPhone).trim(),
+    openid: String(payload.openid || ''),
+    authType: payload.authType === 'wechat' ? 'wechat' : 'password',
+    createdAt: payload.createdAt || new Date().toISOString(),
+  }
 }
 
 export async function registerAccount({ phone, password } = {}) {
@@ -164,28 +88,9 @@ export async function registerAccount({ phone, password } = {}) {
 
   try {
     const response = await registerAccountApi(phoneNumber, pass)
-    const user = {
-      id: String(response.user.id),
-      phone: String(response.user.phone || phoneNumber),
-      passwordHash: '',
-      salt: '',
-      authType: 'password',
-      createdAt: response.user.createdAt || new Date().toISOString(),
-    }
-    const matchingUsers = auth.users.filter(
-      (item) => item.phone === phoneNumber || item.id === user.id,
-    )
-    for (const existing of matchingUsers) {
-      if (existing.id !== user.id) removeUserLocalData(existing.id)
-    }
-    const retainedUsers = auth.users.filter(
-      (item) => item.phone !== phoneNumber && item.id !== user.id,
-    )
-    auth.users.splice(0, auth.users.length, ...retainedUsers, user)
+    const user = buildUserFromResponse(response, phoneNumber)
     auth.currentUser = user
     setToken(response.token, user.id)
-    persist()
-    persistSession()
     return { ok: true, message: '注册成功', user }
   } catch (error) {
     return { ok: false, message: error.message || '注册失败' }
@@ -197,26 +102,9 @@ export async function loginAccount({ phone, password } = {}) {
   const pass = String(password || '')
   try {
     const response = await loginAccountApi(phoneNumber, pass)
-    const existing = auth.users.find((item) => item.phone === phoneNumber)
-    const user = {
-      id: String(response.user.id),
-      phone: String(response.user.phone || phoneNumber),
-      passwordHash: existing?.passwordHash || '',
-      salt: existing?.salt || '',
-      authType: 'password',
-      createdAt: response.user.createdAt || existing?.createdAt || new Date().toISOString(),
-    }
-    if (existing && existing.id !== user.id) removeUserLocalData(existing.id)
-    if (existing) {
-      const index = auth.users.findIndex((item) => item.id === existing.id)
-      auth.users.splice(index, 1, user)
-    } else {
-      auth.users.push(user)
-    }
+    const user = buildUserFromResponse(response, phoneNumber)
     auth.currentUser = user
     setToken(response.token, user.id)
-    persist()
-    persistSession()
     return { ok: true, message: '登录成功', user }
   } catch (error) {
     return { ok: false, message: error.message || '登录失败' }
@@ -251,8 +139,6 @@ function normalizeWechatResponse(response) {
       phone,
       openid,
       authType: 'wechat',
-      passwordHash: '',
-      salt: '',
       createdAt: user.createdAt || new Date().toISOString(),
     },
     token: payload.token || '',
@@ -264,36 +150,9 @@ function applyWechatResponse(response) {
   if (!normalized) {
     return { ok: false, message: '微信登录返回数据不完整' }
   }
-
-  const existing = auth.users.find(
-    (item) =>
-      item.id === normalized.user.id ||
-      (normalized.user.openid && item.openid === normalized.user.openid) ||
-      (normalized.user.phone && item.phone === normalized.user.phone),
-  )
-  const user = existing
-    ? {
-        ...existing,
-        ...normalized.user,
-        id: existing.id,
-        passwordHash: existing.passwordHash || '',
-        salt: existing.salt || '',
-        authType: 'wechat',
-      }
-    : normalized.user
-
-  if (existing) {
-    const index = auth.users.findIndex((item) => item.id === existing.id)
-    auth.users.splice(index, 1, user)
-  } else {
-    auth.users.push(user)
-  }
-
-  auth.currentUser = user
-  setToken(normalized.token, user.id)
-  persist()
-  persistSession()
-  return { ok: true, message: '微信登录 / 注册成功', user }
+  auth.currentUser = normalized.user
+  setToken(normalized.token, normalized.user.id)
+  return { ok: true, message: '微信登录 / 注册成功', user: normalized.user }
 }
 
 export function autoWechatAuth() {
@@ -326,7 +185,8 @@ export function logoutAccount() {
   const userId = auth.currentUser ? auth.currentUser.id : ''
   auth.currentUser = null
   if (userId) setToken('', userId)
-  persistSession()
+  // 退出后清除本地残留的账号清单 / 会话 / 令牌，不自动记住账号。
+  clearLegacyCredentials()
   return { ok: true, message: '已退出登录' }
 }
 

@@ -30,8 +30,9 @@ const API_BASE_URL = (
   import.meta.env?.VITE_API_BASE_URL || getDefaultApiBaseUrl()
 ).replace(/\/$/, '')
 
-const TOKEN_KEY = 'grant_auth_token'
-const SESSION_USER_KEY = 'grant_session_v1'
+// 会话令牌仅保存在内存，不写入本地存储：刷新 / 重进不自动续登，需重新登录。
+let memoryToken = ''
+let memoryTokenUserId = ''
 let authExpiredHandler = null
 
 export function setAuthExpiredHandler(handler) {
@@ -39,26 +40,23 @@ export function setAuthExpiredHandler(handler) {
 }
 
 export function getToken(userId) {
-  if (!userId) return ''
-  const scopedKey = `${TOKEN_KEY}:${userId}`
-  const scopedToken = uni.getStorageSync(scopedKey)
-  if (scopedToken) return scopedToken
-
-  const legacyToken = uni.getStorageSync(TOKEN_KEY)
-  if (legacyToken && uni.getStorageSync(SESSION_USER_KEY) === userId) {
-    uni.setStorageSync(scopedKey, legacyToken)
-    uni.removeStorageSync(TOKEN_KEY)
-    return legacyToken
-  }
-  return ''
+  if (!userId || String(userId) !== memoryTokenUserId) return ''
+  return memoryToken
 }
 
 export function setToken(token, userId) {
-  uni.removeStorageSync(TOKEN_KEY)
-  if (!userId) return
-  const scopedKey = `${TOKEN_KEY}:${userId}`
-  if (token) uni.setStorageSync(scopedKey, token)
-  else uni.removeStorageSync(scopedKey)
+  if (!userId) {
+    memoryToken = ''
+    memoryTokenUserId = ''
+    return
+  }
+  memoryTokenUserId = String(userId)
+  if (token) {
+    memoryToken = token
+  } else {
+    memoryToken = ''
+    memoryTokenUserId = ''
+  }
 }
 
 export function apiRequest(path, { method = 'GET', data, header = {}, userId } = {}) {
