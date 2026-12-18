@@ -1,5 +1,10 @@
 <template>
-  <view class="bill-page" :style="{ paddingBottom: 20 + safeAreaBottom + 'px' }">
+  <view
+    class="bill-page"
+    :style="{ paddingBottom: 20 + safeAreaBottom + 'px' }"
+    @touchstart="onTouchStart"
+    @touchend="onTouchEnd"
+  >
     <nav-bar title="账单" />
 
     <view class="bill-body">
@@ -142,6 +147,9 @@ import {
 } from '@/utils/store.js'
 import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+import { useSwipeTabs } from '@/utils/swipeTabs.js'
+
+const { onTouchStart, onTouchEnd } = useSwipeTabs('bill')
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()

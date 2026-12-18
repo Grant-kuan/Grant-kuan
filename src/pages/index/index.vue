@@ -1,5 +1,10 @@
 <template>
-  <view class="home" :style="{ paddingBottom: 100 + safeAreaBottom + 'px' }">
+  <view
+    class="home"
+    :style="{ paddingBottom: 100 + safeAreaBottom + 'px' }"
+    @touchstart="onTouchStart"
+    @touchend="onTouchEnd"
+  >
     <!-- 顶部问候（状态栏占位 + 右侧避让微信胶囊） -->
     <view class="home-header" :style="{ paddingTop: statusBarHeight + 'px' }">
       <view class="home-header__inner" :style="{ paddingRight: menuRightSpace + 'px' }">
@@ -156,6 +161,9 @@ import {
   toDateStr,
 } from '@/utils/format.js'
 import { statusBarHeight, menuRightSpace, safeAreaBottom } from '@/utils/system.js'
+import { useSwipeTabs } from '@/utils/swipeTabs.js'
+
+const { onTouchStart, onTouchEnd } = useSwipeTabs('home')
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()

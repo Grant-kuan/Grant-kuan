@@ -1,5 +1,9 @@
 <template>
-  <view class="profile-page">
+  <view
+    class="profile-page"
+    @touchstart="onTouchStart"
+    @touchend="onTouchEnd"
+  >
     <nav-bar title="我的" bg="transparent" color="#ffffff" />
 
     <scroll-view
@@ -220,6 +224,7 @@ import {
 } from '@/utils/auth.js'
 import { money } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+import { useSwipeTabs } from '@/utils/swipeTabs.js'
 import {
   getCurrentVersion,
   fetchLatestVersion,
@@ -228,6 +233,7 @@ import {
 } from '@/utils/version.js'
 
 const showEdit = ref(false)
+const { onTouchStart, onTouchEnd } = useSwipeTabs('mine')
 const scrollTarget = ref('')
 const nicknameInput = ref('')
 const selectedAccount = ref(null)
