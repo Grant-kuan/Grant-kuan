@@ -1,4 +1,5 @@
 import json
+import os
 import hashlib
 import tempfile
 from pathlib import Path
@@ -40,6 +41,34 @@ class FrontendApiTests(TestCase):
         user = Account.objects.create_superuser(phone=phone, password="admin-pass")
         token = ApiToken.objects.create(user=user)
         return user, self.auth_headers(token.key)
+
+    def test_app_version_returns_configured_release(self):
+        env = {
+            "APP_VERSION_NAME": "1.2.0",
+            "APP_VERSION_CODE": "120",
+            "APP_APK_URL": "https://example.com/app.apk",
+            "APP_RELEASE_NOTES": "修复已知问题",
+            "APP_FORCE_UPDATE": "1",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            response = self.client.get("/api/v1/app-version/")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["versionName"], "1.2.0")
+        self.assertEqual(body["versionCode"], 120)
+        self.assertEqual(body["apkUrl"], "https://example.com/app.apk")
+        self.assertEqual(body["releaseNotes"], "修复已知问题")
+        self.assertTrue(body["forceUpdate"])
+
+    def test_app_version_defaults_and_method_not_allowed(self):
+        response = self.client.get("/api/v1/app-version/")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["versionName"], "1.0.0")
+        self.assertEqual(body["versionCode"], 100)
+        self.assertIn(".apk", body["apkUrl"])
+        self.assertFalse(body["forceUpdate"])
+        self.assertEqual(self.client.post("/api/v1/app-version/").status_code, 405)
 
     def test_registration_login_and_duplicate_phone(self):
         registration = self.register("13800000001")

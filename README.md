@@ -209,6 +209,12 @@ APK 上架下载：
 - 下载链接：`https://api.zxtselect.com/apk/<文件名>.apk`。
 - 换版本时保持包名 `com.grant.jizhang` 与签名证书一致；升级需递增 `versionCode`。
 
+### 应用内版本检测与更新
+
+- 后端 `GET /api/v1/app-version/`（公开）返回当前发布的最新版本：`versionName`、`versionCode`、`apkUrl`、`releaseNotes`、`forceUpdate`；版本值由环境变量 `APP_VERSION_NAME / APP_VERSION_CODE / APP_APK_URL / APP_RELEASE_NOTES / APP_FORCE_UPDATE` 配置，缺省回退当前线上版本。
+- 「我的」页进入时拉取最新版本：App 端按 `versionCode` 比对，发现新版本弹窗下载 APK 并调起安装，**无需卸载旧版**；H5 / 小程序无安装能力，仅展示后端最新版本号。三端展示的版本号以后端返回为准，保持一致。
+- 发版流程：先递增 `src/manifest.json` 的 `versionName`/`versionCode` 并云打包出新 APK，上传 `/opt/Grant/apk/`；再在后端环境变量更新 `APP_VERSION_*` 与 `APP_APK_URL`，App 端下次进入「我的」页即可检测到更新。
+
 ## 后端与账号
 
 ### Django Admin
@@ -239,6 +245,7 @@ APK 上架下载：
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | `GET` | `/api/v1/health` | 后端健康检查 |
+| `GET` | `/api/v1/app-version/` | 最新客户端版本信息（公开，用于应用内更新检测） |
 | `POST` | `/api/v1/auth/register/` | 前端手机号注册 |
 | `POST` | `/api/v1/auth/login/` | 前端手机号登录 |
 | `POST` | `/api/v1/auth/wechat/login/` | 微信小程序静默登录（body `{code}`） |

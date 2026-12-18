@@ -101,9 +101,16 @@
           <text class="about-download__arrow">›</text>
         </a>
         <!-- #endif -->
+        <!-- #ifdef APP-PLUS -->
+        <view v-if="updateAvailable" class="about-download" @click="promptUpdate">
+          <text class="about-download__icon">⬆️</text>
+          <text class="about-download__label">新版本 v{{ latestVersion.versionName }}</text>
+          <text class="about-download__arrow">›</text>
+        </view>
+        <!-- #endif -->
         <view class="about-row">
           <text class="about-name">记账备忘录</text>
-          <text class="about-version">{{ appVersion }}</text>
+          <text class="about-version">{{ displayVersion }}</text>
         </view>
       </view>
     </scroll-view>
@@ -197,6 +204,7 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import {
   store,
   setProfile,
@@ -211,7 +219,12 @@ import {
 } from '@/utils/auth.js'
 import { money } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
-import manifest from '@/manifest.json'
+import {
+  getCurrentVersion,
+  fetchLatestVersion,
+  hasUpdate,
+  downloadAndInstallApk,
+} from '@/utils/version.js'
 
 const showEdit = ref(false)
 const scrollTarget = ref('')
@@ -230,10 +243,79 @@ const currentUsername = computed(() => {
   return user.phone || store.profile.nickname || '微信用户'
 })
 const avatarText = computed(() => currentUsername.value)
-const appVersion = computed(() => `v${manifest.versionName || '1.0.0'}`)
-const apkFileName = computed(() => `grant-jizhang-${manifest.versionName || '1.0.0'}.apk`)
+// 当前已安装版本（打包时写入 manifest）；最新版本以后端返回为准，三端一致展示
+const currentVersion = getCurrentVersion()
+const latestVersion = ref(null)
+const updateAvailable = ref(false)
+const installing = ref(false)
+let updatePrompted = false
+
+const apkFileName = computed(
+  () => `grant-jizhang-${currentVersion.versionName}.apk`
+)
 // APK 由 Nginx 同域 /apk/ 目录直出（与 H5 同域），出包就位后此链接即可下载
 const apkUrl = computed(() => `/apk/${apkFileName.value}`)
+
+// 版本号优先展示后端发布的最新版本；检测失败时回退本地当前版本
+const displayVersion = computed(() => {
+  if (latestVersion.value?.versionName) return `v${latestVersion.value.versionName}`
+  return `v${currentVersion.versionName}`
+})
+
+async function refreshVersion() {
+  try {
+    const latest = await fetchLatestVersion()
+    latestVersion.value = latest
+    updateAvailable.value = hasUpdate(latest, currentVersion)
+    // #ifdef APP-PLUS
+    if (updateAvailable.value && !updatePrompted) {
+      updatePrompted = true
+      promptUpdate()
+    }
+    // #endif
+  } catch (error) {
+    // 版本检测失败不阻塞使用，静默保持本地版本展示
+    console.warn('[version] 检测新版本失败', error)
+  }
+}
+
+function promptUpdate() {
+  const latest = latestVersion.value
+  if (!latest || !updateAvailable.value || installing.value) return
+  const notes = latest.releaseNotes || '发现新版本，建议更新后使用。'
+  uni.showModal({
+    title: `发现新版本 v${latest.versionName}`,
+    content: notes,
+    confirmText: '立即更新',
+    cancelText: latest.forceUpdate ? '' : '稍后',
+    showCancel: !latest.forceUpdate,
+    success: (res) => {
+      if (res.confirm) startUpdate()
+    },
+  })
+}
+
+async function startUpdate() {
+  const latest = latestVersion.value
+  if (!latest?.apkUrl) return
+  installing.value = true
+  uni.showLoading({ title: '准备下载…', mask: true })
+  try {
+    await downloadAndInstallApk(latest.apkUrl, (ratio) => {
+      uni.showLoading({ title: `下载中 ${Math.round(ratio * 100)}%`, mask: true })
+    })
+    uni.hideLoading()
+  } catch (error) {
+    uni.hideLoading()
+    uni.showToast({ title: error.message || '更新失败，请稍后重试', icon: 'none' })
+  } finally {
+    installing.value = false
+  }
+}
+
+onShow(() => {
+  refreshVersion()
+})
 
 const statistics = computed(() => [
   { value: store.records.length, label: '流水笔数', target: 'records' },

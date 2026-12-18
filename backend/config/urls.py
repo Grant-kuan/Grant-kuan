@@ -10,6 +10,7 @@ urlpatterns = [
     path("login", RedirectView.as_view(url="/admin/login/", permanent=False), name="login"),
     path("admin/", admin.site.urls),
     path("api/v1/health", views.health),
+    re_path(r"^api/v1/app-version/?$", views.app_version),
     re_path(r"^api/v1/auth/register/?$", views.register),
     re_path(r"^api/v1/auth/login/?$", views.login),
     re_path(r"^api/v1/auth/wechat/login/?$", views.wechat_login),

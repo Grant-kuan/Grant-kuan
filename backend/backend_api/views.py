@@ -136,6 +136,35 @@ def health(request):
     return JsonResponse({"ok": True, "service": "grant-django-backend"})
 
 
+def app_version(request):
+    """公开的最新客户端版本信息：App/H5/小程序据此检测更新并展示一致版本号。
+
+    版本号、APK 地址等通过环境变量配置，缺省回退到当前线上版本；发版时同步
+    升级这些环境变量即可，无需改库。
+    """
+    if request.method != "GET":
+        return json_error("请求方法不支持", status=405)
+    try:
+        version_code = int(os.environ.get("APP_VERSION_CODE", "100") or 100)
+    except ValueError:
+        version_code = 100
+    force_update = os.environ.get("APP_FORCE_UPDATE", "0").lower() in {"1", "true", "yes"}
+    return JsonResponse(
+        {
+            "versionName": os.environ.get(
+                "APP_VERSION_NAME", "1.0.0"
+            ).strip(),
+            "versionCode": version_code,
+            "apkUrl": os.environ.get(
+                "APP_APK_URL",
+                "https://api.zxtselect.com/apk/grant-jizhang-1.0.0.apk",
+            ).strip(),
+            "releaseNotes": os.environ.get("APP_RELEASE_NOTES", "").strip(),
+            "forceUpdate": force_update,
+        }
+    )
+
+
 def root(request):
     frontend_url = os.environ.get("FRONTEND_URL")
     if not frontend_url:
