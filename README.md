@@ -185,9 +185,27 @@ npm run build:mp-weixin
 ```powershell
 npm run build:h5
 npm run build:mp-weixin
+npm run build:app
 ```
 
 项目还提供支付宝、百度、QQ、抖音、小红书、快手、京东、飞书和鸿蒙等平台的 dev/build 脚本；实际支持能力以当前 uni-app 插件及平台审核要求为准。
+
+### Android App（APK）
+
+> CLI 只编译 App 端 JS 资源（`dist/build/app`），**不直接产出 APK**。APK 需经 HBuilderX 云打包或 DCloud 离线 SDK 工程编译，当前采用 HBuilderX 云打包。
+
+云打包前置与步骤：
+
+1. 安装 HBuilderX，登录 DCloud 账号；用 HBuilderX 导入本项目根目录。
+2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.0.0`（versionCode 100）。
+3. 菜单「发行 → 原生 App-云打包」，平台选 Android；测试包使用 HBuilderX **公用证书**（免自备 keystore，不可用于正式上架）。正式上架再替换为自有证书（`packagename`/`keystore`/`password`/`aliasname`）。
+4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.0.0.apk`。
+
+APK 上架下载：
+
+- 上传到服务器 `/opt/Grant/apk/`，Nginx 已配置 `/apk/` 目录直出（关闭目录列表）。
+- 下载链接：`https://api.zxtselect.com/apk/<文件名>.apk`。
+- 换版本时保持包名 `com.grant.jizhang` 与签名证书一致；升级需递增 `versionCode`。
 
 ## 后端与账号
 
