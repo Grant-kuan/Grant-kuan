@@ -3,7 +3,9 @@
     class="home"
     :style="{ paddingBottom: 100 + safeAreaBottom + 'px' }"
     @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
     @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
   >
     <!-- 顶部问候（状态栏占位 + 右侧避让微信胶囊） -->
     <view class="home-header" :style="{ paddingTop: statusBarHeight + 'px' }">
@@ -163,7 +165,7 @@ import {
 import { statusBarHeight, menuRightSpace, safeAreaBottom } from '@/utils/system.js'
 import { useSwipeTabs } from '@/utils/swipeTabs.js'
 
-const { onTouchStart, onTouchEnd } = useSwipeTabs('home')
+const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('home')
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()

@@ -199,9 +199,9 @@ npm run build:app
 云打包前置与步骤：
 
 1. 安装 HBuilderX，登录 DCloud 账号；用 HBuilderX 导入本项目根目录。
-2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.1.2`（versionCode 112）。
+2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.1.3`（versionCode 113）。
 3. 菜单「发行 → 原生 App-云打包」，平台选 Android；测试包使用 HBuilderX **公用证书**（免自备 keystore，不可用于正式上架）。正式上架再替换为自有证书（`packagename`/`keystore`/`password`/`aliasname`）。
-4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.1.2.apk`。
+4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.1.3.apk`。
 
 APK 上架下载：
 

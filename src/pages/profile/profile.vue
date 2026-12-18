@@ -2,7 +2,9 @@
   <view
     class="profile-page"
     @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
     @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
   >
     <nav-bar title="我的" bg="transparent" color="#ffffff" />
 
@@ -233,7 +235,7 @@ import {
 } from '@/utils/version.js'
 
 const showEdit = ref(false)
-const { onTouchStart, onTouchEnd } = useSwipeTabs('mine')
+const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('mine')
 const scrollTarget = ref('')
 const nicknameInput = ref('')
 const selectedAccount = ref(null)
@@ -307,12 +309,15 @@ async function startUpdate() {
   // #ifdef APP-PLUS
   if (plus.nativeUI) waitingBox = plus.nativeUI.showWaiting('准备下载…')
   // #endif
+  let lastPercent = -1
   try {
     await downloadAndInstallApk(latest.apkUrl, (ratio) => {
-      const pct = `${Math.round(ratio * 100)}%`
+      // 仅在整数百分比变化时更新标题，避免高频刷新造成闪烁
+      const percent = Math.round(ratio * 100)
+      if (percent === lastPercent) return
+      lastPercent = percent
       // #ifdef APP-PLUS
-      // 仅更新等待框标题，不重复创建遮罩，避免下载中界面闪烁
-      if (waitingBox) waitingBox.setTitle(`下载中 ${pct}`)
+      if (waitingBox) waitingBox.setTitle(`下载中 ${percent}%`)
       // #endif
     })
   } catch (error) {

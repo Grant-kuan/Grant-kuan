@@ -117,8 +117,9 @@ export function downloadAndInstallApk(apkUrl, onProgress) {
                     fail(`安装未完成${reason ? `：${reason}` : ''}，可手动下载安装；若被系统拦截，请卸载旧版后重试`)
                   }
                 )
-                // Android 安装 APK 成功后不回调 5+ success，安装器弹出后兜底收尾
-                setTimeout(() => resolve(true), 300)
+                // Android 安装 APK 成功后不回调 success；安装器一旦调起立即收尾，
+                // 避免等待遮罩与系统安装界面叠加造成卡死观感
+                setTimeout(() => resolve(true), 100)
               },
               () => fail('安装包读取失败，请重新下载')
             )
