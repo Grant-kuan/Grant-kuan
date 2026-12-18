@@ -16,6 +16,16 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
+import { auth } from '@/utils/auth.js'
+
+// 已保持登录（刷新 / 重进恢复了会话）时，直接进入应用，不再停留欢迎页。
+onMounted(() => {
+  if (auth.currentUser) {
+    uni.reLaunch({ url: '/pages/index/index' })
+  }
+})
+
 function enterAuth() {
   uni.reLaunch({ url: '/pages/auth/auth' })
 }

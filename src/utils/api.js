@@ -6,7 +6,7 @@
  * 注册 / 登录 / 数据快照会使用云端后端。
  *   1. 在项目根目录新建 .env（或在构建环境配置）：
  *        VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
- *   2. 登录后按账号保存 token（grant_auth_token:<userId>）。
+ *   2. 登录后按账号保存 token（grant_token_v2:<userId>），刷新 / 重进自动续登。
  * 3. store.js 会在本地保存后异步同步快照，并在登录后拉取云端快照。
  *
  * 微信小程序真机调试时，需在微信开发者工具「详情 -> 本地设置」勾选
@@ -30,10 +30,16 @@ const API_BASE_URL = (
   import.meta.env?.VITE_API_BASE_URL || getDefaultApiBaseUrl()
 ).replace(/\/$/, '')
 
-// 会话令牌仅保存在内存，不写入本地存储：刷新 / 重进不自动续登，需重新登录。
+// 会话令牌：内存为主，同时写入本地存储以支持刷新 / 重进自动续登；
+// 手动退出登录或 401 失效时清除本地令牌。
+const TOKEN_KEY_PREFIX = 'grant_token_v2:'
 let memoryToken = ''
 let memoryTokenUserId = ''
 let authExpiredHandler = null
+
+function tokenKey(userId) {
+  return `${TOKEN_KEY_PREFIX}${userId}`
+}
 
 export function setAuthExpiredHandler(handler) {
   authExpiredHandler = handler
@@ -46,16 +52,47 @@ export function getToken(userId) {
 
 export function setToken(token, userId) {
   if (!userId) {
-    memoryToken = ''
-    memoryTokenUserId = ''
+    clearToken()
     return
   }
   memoryTokenUserId = String(userId)
   if (token) {
     memoryToken = token
+    try {
+      uni.setStorageSync(tokenKey(memoryTokenUserId), token)
+    } catch (error) {
+      console.warn('[api] 保存令牌失败', error)
+    }
   } else {
-    memoryToken = ''
-    memoryTokenUserId = ''
+    clearToken(memoryTokenUserId)
+  }
+}
+
+/** 启动时从本地存储恢复令牌到内存。 */
+export function restoreToken(userId) {
+  if (!userId) return ''
+  try {
+    const saved = uni.getStorageSync(tokenKey(userId))
+    if (saved) {
+      memoryToken = String(saved)
+      memoryTokenUserId = String(userId)
+    }
+    return saved || ''
+  } catch (error) {
+    return ''
+  }
+}
+
+/** 清除内存与本地令牌。 */
+export function clearToken(userId) {
+  memoryToken = ''
+  memoryTokenUserId = ''
+  if (userId) {
+    try {
+      uni.removeStorageSync(tokenKey(userId))
+    } catch (error) {
+      console.warn('[api] 清除令牌失败', error)
+    }
   }
 }
 

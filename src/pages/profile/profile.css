@@ -356,6 +356,35 @@
   font-size: calc(23rpx + 3px);
 }
 
+/* #ifdef H5 */
+.about-download {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 6rpx;
+  margin-bottom: 18rpx;
+  border-bottom: 1rpx solid #edf0f4;
+  text-decoration: none;
+}
+
+.about-download__icon {
+  font-size: calc(32rpx + 3px);
+  margin-right: 18rpx;
+}
+
+.about-download__label {
+  flex: 1;
+  color: #29394f;
+  font-size: calc(28rpx + 3px);
+  font-weight: 600;
+}
+
+.about-download__arrow {
+  color: #98a1af;
+  font-size: calc(38rpx + 3px);
+  line-height: 1;
+}
+/* #endif */
+
 /* 弹窗 */
 .modal-mask {
   position: fixed;

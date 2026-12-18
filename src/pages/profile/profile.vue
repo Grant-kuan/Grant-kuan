@@ -94,6 +94,13 @@
       </view>
      <!-- 关于 -->
       <view class="about-card app-card">
+        <!-- #ifdef H5 -->
+        <a class="about-download" :href="apkUrl" :download="apkFileName">
+          <text class="about-download__icon">📱</text>
+          <text class="about-download__label">下载安卓版</text>
+          <text class="about-download__arrow">›</text>
+        </a>
+        <!-- #endif -->
         <view class="about-row">
           <text class="about-name">记账备忘录</text>
           <text class="about-version">{{ appVersion }}</text>
@@ -224,6 +231,9 @@ const currentUsername = computed(() => {
 })
 const avatarText = computed(() => currentUsername.value)
 const appVersion = computed(() => `v${manifest.versionName || '1.0.0'}`)
+const apkFileName = computed(() => `grant-jizhang-${manifest.versionName || '1.0.0'}.apk`)
+// APK 由 Nginx 同域 /apk/ 目录直出（与 H5 同域），出包就位后此链接即可下载
+const apkUrl = computed(() => `/apk/${apkFileName.value}`)
 
 const statistics = computed(() => [
   { value: store.records.length, label: '流水笔数', target: 'records' },
