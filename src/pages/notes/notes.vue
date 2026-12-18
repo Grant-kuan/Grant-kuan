@@ -178,6 +178,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
   queryNotes,
@@ -187,9 +188,15 @@ import {
   deleteNoteCategory,
   noteColorBg,
   noteColorBorder,
+  refreshFromCloud,
 } from '@/utils/store.js'
 import { noteTime } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
 
 const keyword = ref('')
 const activeCategory = ref('all')

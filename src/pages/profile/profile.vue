@@ -204,7 +204,7 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
   setProfile,
@@ -212,6 +212,7 @@ import {
   addAccount,
   updateAccount,
   deleteAccount,
+  refreshFromCloud,
 } from '@/utils/store.js'
 import {
   auth,
@@ -315,6 +316,12 @@ async function startUpdate() {
 
 onShow(() => {
   refreshVersion()
+})
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  await refreshVersion()
+  uni.stopPullDownRefresh()
 })
 
 const statistics = computed(() => [

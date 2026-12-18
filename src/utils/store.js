@@ -336,6 +336,24 @@ export function saveStore() {
   persist()
 }
 
+/** 下拉刷新：从云端重新拉取当前账号快照并覆盖本地（云端无数据时保留本地）。 */
+export async function refreshFromCloud() {
+  const userId = getCurrentUserId()
+  if (!userId) return { ok: false, cloud: false }
+  try {
+    const response = await fetchSnapshot(userId)
+    if (response.snapshot) {
+      Object.assign(store, normalize(response.snapshot))
+      uni.setStorageSync(getUserStorageKey(userId), JSON.stringify(response.snapshot))
+      return { ok: true, cloud: true }
+    }
+    return { ok: true, cloud: false }
+  } catch (error) {
+    console.warn('[store] 云端刷新失败', error)
+    return { ok: false, cloud: false, message: error.message || '云端刷新失败' }
+  }
+}
+
 /* ===================== 基础查询 ===================== */
 
 export function getAccount(id) {

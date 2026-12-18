@@ -128,6 +128,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
   recordsOfMonth,
@@ -137,9 +138,15 @@ import {
   monthBalance,
   selectMonth,
   deleteRecord,
+  refreshFromCloud,
 } from '@/utils/store.js'
 import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
 
 const filters = [
   { value: 'all', label: '全部' },

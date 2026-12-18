@@ -137,12 +137,14 @@
 
 <script setup>
 import { computed } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
   monthIncome,
   monthExpense,
   monthBalance,
   totalAssets,
+  refreshFromCloud,
 } from '@/utils/store.js'
 import {
   money,
@@ -154,6 +156,11 @@ import {
   toDateStr,
 } from '@/utils/format.js'
 import { statusBarHeight, menuRightSpace, safeAreaBottom } from '@/utils/system.js'
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
 
 const nickname = computed(() => store.profile.nickname || '记账人')
 const avatarText = computed(() => (nickname.value || '记').slice(0, 1))

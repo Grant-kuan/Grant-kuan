@@ -21,7 +21,9 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "记账备忘录",
-        "backgroundColor": "#e8f0ff"
+        "backgroundColor": "#e8f0ff",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
       }
     },
     {
@@ -29,7 +31,9 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "账单",
-        "backgroundColor": "#e8f0ff"
+        "backgroundColor": "#e8f0ff",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
       }
     },
     {
@@ -37,7 +41,9 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "统计",
-        "backgroundColor": "#e8f0ff"
+        "backgroundColor": "#e8f0ff",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
       }
     },
     {
@@ -45,7 +51,9 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "我的",
-        "backgroundColor": "#e8f0ff"
+        "backgroundColor": "#e8f0ff",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
       }
     },
     {
@@ -85,7 +93,9 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "记事本",
-        "backgroundColor": "#e8f0ff"
+        "backgroundColor": "#e8f0ff",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
       }
     },
     {

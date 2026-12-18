@@ -14,10 +14,22 @@
 import manifest from '@/manifest.json'
 import { apiRequest } from './api.js'
 
-/** 当前已安装版本（来自打包时的 manifest.json）。 */
+/** 当前已安装版本：App 端取系统安装包版本（plus.runtime），H5/小程序回退打包 manifest。 */
 export function getCurrentVersion() {
-  const versionName = String(manifest.versionName || '1.0.0')
-  const versionCode = Number(manifest.versionCode || 0) || 0
+  let versionName = String(manifest.versionName || '1.0.0')
+  let versionCode = Number(manifest.versionCode || 0) || 0
+  // #ifdef APP-PLUS
+  try {
+    if (typeof plus !== 'undefined' && plus.runtime) {
+      const runtimeName = String(plus.runtime.version || '')
+      const runtimeCode = Number(plus.runtime.versionCode) || 0
+      if (runtimeName) versionName = runtimeName
+      if (runtimeCode > 0) versionCode = runtimeCode
+    }
+  } catch (error) {
+    // 读取失败时回退 manifest 打包版本
+  }
+  // #endif
   return { versionName, versionCode }
 }
 

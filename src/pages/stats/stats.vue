@@ -137,6 +137,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
   monthIncome,
@@ -145,9 +146,15 @@ import {
   categoryBreakdown,
   monthlyTrend,
   selectMonth,
+  refreshFromCloud,
 } from '@/utils/store.js'
 import { money, monthLabel, currentMonth } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
 
 const catType = ref('expense')
 
