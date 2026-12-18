@@ -199,9 +199,9 @@ npm run build:app
 云打包前置与步骤：
 
 1. 安装 HBuilderX，登录 DCloud 账号；用 HBuilderX 导入本项目根目录。
-2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.0.0`（versionCode 100）。
+2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.1.0`（versionCode 110）。
 3. 菜单「发行 → 原生 App-云打包」，平台选 Android；测试包使用 HBuilderX **公用证书**（免自备 keystore，不可用于正式上架）。正式上架再替换为自有证书（`packagename`/`keystore`/`password`/`aliasname`）。
-4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.0.0.apk`。
+4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.1.0.apk`。
 
 APK 上架下载：
 
@@ -214,6 +214,7 @@ APK 上架下载：
 - 后端 `GET /api/v1/app-version/`（公开）返回当前发布的最新版本：`versionName`、`versionCode`、`apkUrl`、`releaseNotes`、`forceUpdate`；版本值由环境变量 `APP_VERSION_NAME / APP_VERSION_CODE / APP_APK_URL / APP_RELEASE_NOTES / APP_FORCE_UPDATE` 配置，缺省回退当前线上版本。
 - 「我的」页进入时拉取最新版本：App 端按 `versionCode` 比对，发现新版本弹窗下载 APK 并调起安装，**无需卸载旧版**；H5 / 小程序无安装能力，仅展示后端最新版本号。三端展示的版本号以后端返回为准，保持一致。
 - 发版流程：先递增 `src/manifest.json` 的 `versionName`/`versionCode` 并云打包出新 APK，上传 `/opt/Grant/apk/`；再在后端环境变量更新 `APP_VERSION_*` 与 `APP_APK_URL`，App 端下次进入「我的」页即可检测到更新。
+- 数据同步护栏：初始化（云端快照拉取确认）完成前，本地空 / 半成品快照只写本地、不上云；被动产生的空快照不会覆盖云端已有数据，避免覆盖安装、清缓存后把云端旧数据清空。仅用户主动清空 / 导入时允许同步空结构。
 
 ## 后端与账号
 

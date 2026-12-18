@@ -78,26 +78,38 @@ export const store = reactive({
 })
 
 let initialized = false
+// 初始化（云端快照拉取确认）进行中：此阶段只写本地，不把空 / 半成品快照上云，
+// 避免覆盖安装、清缓存后本地空数据抢先覆盖云端已有数据。
+let bootstraping = true
 
 function genId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function persist() {
+function buildSnapshot() {
+  return {
+    profile: store.profile,
+    accounts: store.accounts,
+    categories: store.categories,
+    records: store.records,
+    budgets: store.budgets,
+    noteCategories: store.noteCategories,
+    notes: store.notes,
+    selectedMonth: store.selectedMonth,
+  }
+}
+
+function persist({ allowEmpty = false } = {}) {
   const userId = getCurrentUserId()
   if (!userId) return
   try {
-    const snapshot = {
-      profile: store.profile,
-      accounts: store.accounts,
-      categories: store.categories,
-      records: store.records,
-      budgets: store.budgets,
-      noteCategories: store.noteCategories,
-      notes: store.notes,
-      selectedMonth: store.selectedMonth,
-    }
+    const snapshot = buildSnapshot()
     uni.setStorageSync(getUserStorageKey(userId), JSON.stringify(snapshot))
+    // 初始化未完成：仅保留本地，不上云，防止空快照覆盖云端已有数据。
+    if (bootstraping) return
+    const isEmpty = snapshot.records.length === 0 && snapshot.notes.length === 0
+    // 被动产生的空快照不覆盖云端；仅用户主动清空 / 导入时允许同步空结构。
+    if (isEmpty && !allowEmpty) return
     void syncSnapshot(snapshot, userId).catch((error) => {
       console.warn('[store] 云端同步失败，已保留本地数据', error)
     })
@@ -284,6 +296,7 @@ export async function initStore(force = false) {
   const userId = getCurrentUserId()
   if (!userId) return
   initialized = true
+  bootstraping = true
   try {
     const storageKey = getUserStorageKey(userId)
     const raw = uni.getStorageSync(storageKey)
@@ -291,37 +304,31 @@ export async function initStore(force = false) {
       const data = typeof raw === 'string' ? JSON.parse(raw) : raw
       Object.assign(store, normalize(data))
     } else {
+      // 本地无缓存：先写空结构到本地，仅在云端确认无快照后才上云。
       Object.assign(store, buildEmpty())
-      persist()
+      uni.setStorageSync(storageKey, JSON.stringify(buildSnapshot()))
     }
   } catch (error) {
     console.warn('[store] 读取本地数据失败，已初始化空账号数据', error)
     Object.assign(store, buildEmpty())
-    persist()
   }
   store.ready = true
   try {
     const response = await fetchSnapshot(userId)
     if (response.snapshot) {
+      // 云端已有数据：以云端为准覆盖本地，避免本地空结构覆盖云端。
       Object.assign(store, normalize(response.snapshot))
       uni.setStorageSync(getUserStorageKey(userId), JSON.stringify(response.snapshot))
       return { ok: true, cloud: true }
     }
-    const snapshot = {
-      profile: store.profile,
-      accounts: store.accounts,
-      categories: store.categories,
-      records: store.records,
-      budgets: store.budgets,
-      noteCategories: store.noteCategories,
-      notes: store.notes,
-      selectedMonth: store.selectedMonth,
-    }
-    await syncSnapshot(snapshot, userId)
+    // 云端确认无快照（新账号）：把当前本地快照上云。
+    await syncSnapshot(buildSnapshot(), userId)
     return { ok: true, cloud: true }
   } catch (error) {
     console.warn('[store] 云端读取失败，已使用本地数据', error)
     return { ok: true, cloud: false, message: error.message || '云端同步失败，已使用本地数据' }
+  } finally {
+    bootstraping = false
   }
 }
 
@@ -731,7 +738,7 @@ export function importData(text) {
     return { ok: false, message: '缺少账目数据，导入失败' }
   }
   Object.assign(store, normalize(data))
-  persist()
+  persist({ allowEmpty: true })
   return { ok: true, message: '数据导入成功' }
 }
 
@@ -744,7 +751,7 @@ export function clearAllData() {
   store.notes = []
   store.noteCategories = DEFAULT_NOTE_CATEGORIES.map((c) => ({ ...c }))
   store.selectedMonth = currentMonth()
-  persist()
+  persist({ allowEmpty: true })
   return { ok: true, message: '已清空全部数据' }
 }
 
