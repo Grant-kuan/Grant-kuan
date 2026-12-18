@@ -2,8 +2,8 @@
     "name" : "记账备忘录",
     "appid" : "__UNI__B3C3B1F",
     "description" : "轻量记账与预算管理小程序，支持收支记录、分类统计、月度预算与本地数据存储",
-    "versionName" : "1.1.1",
-    "versionCode" : "111",
+    "versionName" : "1.1.2",
+    "versionCode" : "112",
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -23,7 +23,8 @@
                 "targetSdkVersion" : "30",
                 "permissions" : [
                     "<uses-permission android:name=\"android.permission.INTERNET\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\"/>"
                 ]
             },
             "ios" : {

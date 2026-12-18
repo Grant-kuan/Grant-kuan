@@ -67,10 +67,16 @@ export function compareVersionName(a, b) {
 }
 
 /**
- * App 端下载最新 APK 并调起安装（仅 APP-PLUS 环境）。
+ * App 端下载最新 APK 并调起系统安装（仅 APP-PLUS 环境）。
+ *
+ * - 文件名带时间戳，避免复用上次残留/损坏的安装包。
+ * - 下载完成后校验本地文件大小，拒绝不完整的包进入安装。
+ * - 注意：Android 安装 APK 成功后系统不会回调 5+ 的 success，因此这里
+ *   以「安装器已调起」作为 resolve；安装失败由 error 回调 reject。
+ *
  * @param {string} apkUrl APK 下载地址
  * @param {(ratio:number)=>void} [onProgress] 下载进度回调（0~1）
- * @returns {Promise<boolean>} 安装流程已触发
+ * @returns {Promise<boolean>} 安装器已被调起
  */
 export function downloadAndInstallApk(apkUrl, onProgress) {
   return new Promise((resolve, reject) => {
@@ -79,24 +85,50 @@ export function downloadAndInstallApk(apkUrl, onProgress) {
       reject(new Error('当前运行环境不支持应用内更新'))
       return
     }
+
+    const filename = `_grant_update_${Date.now()}.apk`
+    const fail = (message) => reject(new Error(message))
+
     const task = plus.downloader.createDownload(
       apkUrl,
-      { filename: '_grant_update.apk', timeout: 60000 },
+      { filename, timeout: 60000 },
       (download, status) => {
         if (status !== 200 || !download || !download.filename) {
-          reject(new Error('新版本下载失败，请稍后重试'))
+          fail('新版本下载失败，请检查网络后重试')
           return
         }
-        plus.runtime.install(
+        // 校验本地安装包完整，避免损坏包进入系统安装器
+        plus.io.resolveLocalFileSystemURL(
           download.filename,
-          { force: false },
-          () => resolve(true),
-          (error) => reject(new Error('安装失败，请手动安装新版'))
+          (entry) => {
+            entry.getMetadata(
+              (meta) => {
+                // 安卓安装包正常在数 MB 以上，小于 100KB 视为残缺
+                if (!meta.size || meta.size < 100 * 1024) {
+                  fail('安装包不完整，请重新下载')
+                  return
+                }
+                plus.runtime.install(
+                  download.filename,
+                  { force: false },
+                  () => resolve(true),
+                  (error) => {
+                    const reason = error && error.message ? error.message : ''
+                    fail(`安装未完成${reason ? `：${reason}` : ''}，可手动下载安装；若被系统拦截，请卸载旧版后重试`)
+                  }
+                )
+                // Android 安装 APK 成功后不回调 5+ success，安装器弹出后兜底收尾
+                setTimeout(() => resolve(true), 300)
+              },
+              () => fail('安装包读取失败，请重新下载')
+            )
+          },
+          () => fail('安装包读取失败，请重新下载')
         )
       }
     )
     task.addEventListener('statechanged', (state) => {
-      if (onProgress && state.totalSize > 0) {
+      if (state.totalSize > 0 && onProgress) {
         onProgress(Math.min(1, state.downloadedSize / state.totalSize))
       }
     })

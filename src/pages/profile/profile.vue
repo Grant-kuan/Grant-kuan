@@ -263,11 +263,8 @@ const apkFileName = computed(
 // APK 由 Nginx 同域 /apk/ 目录直出（与 H5 同域），出包就位后此链接即可下载
 const apkUrl = computed(() => `/apk/${apkFileName.value}`)
 
-// 版本号优先展示后端发布的最新版本；检测失败时回退本地当前版本
-const displayVersion = computed(() => {
-  if (latestVersion.value?.versionName) return `v${latestVersion.value.versionName}`
-  return `v${currentVersion.versionName}`
-})
+// 关于页展示本机已安装的真实版本；最新版本号仅在更新入口/弹窗提示，避免安装失败后误导为「已是最新」
+const displayVersion = computed(() => `v${currentVersion.versionName}`)
 
 async function refreshVersion() {
   try {
@@ -306,16 +303,27 @@ async function startUpdate() {
   const latest = latestVersion.value
   if (!latest?.apkUrl) return
   installing.value = true
-  uni.showLoading({ title: '准备下载…', mask: true })
+  let waitingBox = null
+  // #ifdef APP-PLUS
+  if (plus.nativeUI) waitingBox = plus.nativeUI.showWaiting('准备下载…')
+  // #endif
   try {
     await downloadAndInstallApk(latest.apkUrl, (ratio) => {
-      uni.showLoading({ title: `下载中 ${Math.round(ratio * 100)}%`, mask: true })
+      const pct = `${Math.round(ratio * 100)}%`
+      // #ifdef APP-PLUS
+      // 仅更新等待框标题，不重复创建遮罩，避免下载中界面闪烁
+      if (waitingBox) waitingBox.setTitle(`下载中 ${pct}`)
+      // #endif
     })
-    uni.hideLoading()
   } catch (error) {
-    uni.hideLoading()
     uni.showToast({ title: error.message || '更新失败，请稍后重试', icon: 'none' })
   } finally {
+    // #ifdef APP-PLUS
+    if (waitingBox) {
+      waitingBox.close()
+      waitingBox = null
+    }
+    // #endif
     installing.value = false
   }
 }

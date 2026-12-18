@@ -1,6 +1,6 @@
 {
   "name": "grant-jizhang",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "记账备忘录 - 基于 uni-app + Vue3 的微信小程序（一套代码可编译 H5 / App）",
   "private": true,
   "scripts": {
