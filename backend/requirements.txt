@@ -1,3 +1,5 @@
 Django>=4.2,<5.0
 mysqlclient>=2.2,<3.0
 python-dotenv>=1.0,<2.0
+# 生产 WSGI 服务器（仅 Linux 线上部署使用，本地开发用 runserver）
+gunicorn>=21.2,<23

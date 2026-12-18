@@ -9,11 +9,11 @@ Grant 是一个基于 uni-app、Vue 3 和 Django 的记账与记事应用，支�
 - **预算与统计**：按月增加预算（同月金额累加），展示执行进度、预警和历史预算；查看分类汇总及近 6 个月趋势。
 - **分类与账户**：管理收支分类和资金账户；账户支持新增、编辑、删除及余额查看。
 - **记事本**：新增、编辑、删除、置顶、分类、卡片颜色及关键词搜索。
-- **账号**：前端使用手机号注册/登录；各账号数据按用户 ID 隔离。后端 Django Admin 使用独立用户名登录，手机号作为单独字段。
+- **账号**：前端支持手机号注册/登录，以及微信小程序静默授权（openid）登录；各账号数据按用户 ID 隔离。后端 Django Admin 使用独立用户名登录，手机号作为单独字段。
 - **云端同步**：本地保存后同步到后端，离线时保留本地数据；后端拒绝失效令牌时，前端清理登录状态并返回登录页。
 - **管理后台**：管理用户、API 令牌、MySQL 中的记账快照和系统设置；密码重置会撤销该用户的 API 令牌。快照按区块预览，每页最多显示 5 条。
 
-> 前端代码有数据导入/导出等数据层能力；当前「我的」页面不提供全部数据维护操作入口。微信扫码/自动识别登录的前端请求封装已存在，但 Django 端对应认证接口和凭证交换尚未完成，不应视为可用登录方式。
+> 前端代码有数据导入/导出等数据层能力；当前「我的」页面不提供全部数据维护操作入口。微信小程序登录通过 `uni.login` 取 code 上报后端，后端调用微信 `jscode2session` 换取 openid 并签发 API Token；H5 手机号密码登录与小程序微信登录两条入口均已打通。
 
 ## 技术栈
 
@@ -90,6 +90,9 @@ Copy-Item .env.example .env
 | `DJANGO_DEBUG` | Django 调试模式，生产环境设为 `0` |
 | `DJANGO_ALLOWED_HOSTS` | 允许访问后端的主机名/IP，以逗号分隔 |
 | `FRONTEND_URL` | 后台「查看站点」和后端根地址跳转目标 |
+| `CORS_ALLOWED_ORIGINS` | H5 浏览器跨域白名单，逗号分隔的来源（协议+域名，不带路径）；小程序请求不带 Origin |
+| `WECHAT_APPID` | 微信小程序 AppID，与 `src/manifest.json` 的 `mp-weixin.appid` 一致 |
+| `WECHAT_APPSECRET` | 微信小程序 AppSecret，服务端敏感凭证，禁止入库或下发前端 |
 | `DB_NAME` | MySQL 数据库名 |
 | `DB_USER` / `DB_PASSWORD` | MySQL 专用用户和密码 |
 | `DB_HOST` / `DB_PORT` | MySQL 地址和端口，端口通常为 `3306` |
@@ -97,7 +100,7 @@ Copy-Item .env.example .env
 
 先在 MySQL 中创建数据库及专用用户，并授予该用户访问数据库的权限。推荐数据库字符集为 `utf8mb4`。运行配置使用 MySQL；数据库不可连接或配置错误时，Django 不会切换到 SQLite。
 
-> **凭据安全：** 不要把数据库密码、`DJANGO_SECRET_KEY` 或微信 `AppSecret` 写入前端源码、`manifest.json`、小程序构建产物或提交到 Git。此项目尚未实现后端微信认证凭据读取及登录交换接口；启用微信认证前，须在服务端增加对应功能并从环境变量读取密钥。若凭据曾提交或公开，请立即轮换。
+> **凭据安全：** 不要把数据库密码、`DJANGO_SECRET_KEY` 或微信 `AppSecret` 写入前端源码、`manifest.json`、小程序构建产物或提交到 Git。微信 `AppSecret` 由后端从环境变量 `WECHAT_APPSECRET` 读取，仅用于服务端 `jscode2session` 交换，不会下发到前端。若凭据曾提交或公开，请立即轮换。
 
 ## 本地开发
 
@@ -203,9 +206,10 @@ npm run build:mp-weixin
 
 ### 登录方式
 
-- 小程序/前端账号注册和登录 API 使用手机号及密码。
+- H5/前端账号注册和登录 API 使用手机号及密码。
+- 微信小程序通过静默授权登录：前端 `uni.login` 取临时 code，上报 `POST /api/v1/auth/wechat/login/`，后端换取 openid 后按 openid 查找或创建账号并签发 Token；该类账号不设置密码。
 - Django Admin 使用独立用户名及密码。
-- 两者共用 Django 账号记录，但认证入口不同；更新后台用户名不会改变前端手机号登录方式。
+- 两者共用 Django 账号记录，但认证入口不同；更新后台用户名不会改变前端登录方式。
 
 ### 主要 API
 
@@ -214,6 +218,7 @@ npm run build:mp-weixin
 | `GET` | `/api/v1/health` | 后端健康检查 |
 | `POST` | `/api/v1/auth/register/` | 前端手机号注册 |
 | `POST` | `/api/v1/auth/login/` | 前端手机号登录 |
+| `POST` | `/api/v1/auth/wechat/login/` | 微信小程序静默登录（body `{code}`） |
 | `GET` / `PUT` / `DELETE` | `/api/v1/finance/sync/` | 当前账号的云端记账快照 |
 | `GET` | `/api/v1/admin/overview/` | 管理概览（管理员 Token） |
 | `POST` | `/api/v1/admin/users/` | 创建后端用户（管理员 Token） |
@@ -267,16 +272,16 @@ Remove-Item scripts\.smoke-bundle.mjs
 - [ ] 设置 `FRONTEND_URL` 为实际 H5 网站的 HTTPS 地址。
 - [ ] 检查 `backend/config/settings.py`：当前文件仍含数据库连接默认凭据。上线前须移除这些硬编码默认值，改为缺少必需环境变量时直接报错，并轮换可能已暴露的数据库凭据。
 - [ ] 当前 `AUTH_PASSWORD_VALIDATORS` 为空；如后台允许创建用户或修改密码，上线前应配置并验证密码策略。
-- [ ] 当前安全设置未配置 HTTPS 强制跳转、代理 HTTPS 识别和安全 Cookie。根据反向代理/TLS 终止方式配置并验证 Django 的 `SECURE_SSL_REDIRECT`、`SECURE_PROXY_SSL_HEADER`、`SESSION_COOKIE_SECURE`、`CSRF_COOKIE_SECURE` 等设置；不要盲目设置信任代理头。
-- [ ] 当前 `backend_api.middleware.CorsMiddleware` 对任意来源返回 `Access-Control-Allow-Origin: *`。若 H5 与 API 跨域，上线前应改为只允许实际网站来源，并用浏览器验证预检请求和 API 请求。
+- [ ] 生产安全项已在 `settings.py` 按 `DJANGO_DEBUG=0` 自动启用：HTTPS 跳转、HSTS、安全 Cookie（`SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE`）、`X-Content-Type-Options`、`Referrer-Policy`，并通过 `SECURE_PROXY_SSL_HEADER` 识别反向代理转发的 `X-Forwarded-Proto`。上线前确认反代确实转发该头、未在公网暴露 HTTP；不要盲目信任其他代理头。
+- [ ] `CorsMiddleware` 已改为来源白名单：只有 `CORS_ALLOWED_ORIGINS` 内的来源才回显 `Access-Control-Allow-Origin`，陌生来源不下发跨域头。生产须把实际 H5 站点 HTTPS 地址写入 `CORS_ALLOWED_ORIGINS`，并用浏览器验证预检请求和 API 请求；小程序不带 Origin，不受此限制。
 
 ### 2. API 域名与 HTTPS
 
 - [ ] 将 `api.zxtselect.com` 的 DNS 指向后端入口，部署有效 TLS 证书，并从公网验证证书链和续期方式。
-- [ ] 反向代理只向公网开放 HTTPS；按平台需要代理到 Django WSGI 服务，不要在线上使用 `runserver` 或 `backend/run_dev.py` 作为生产进程。
+- [ ] 反向代理只向公网开放 HTTPS；按平台需要代理到 Django WSGI 服务，不要在线上使用 `runserver` 或 `backend/run_dev.py` 作为生产进程。生产 WSGI 使用 `gunicorn`（已列入 `requirements.txt`），由进程守护/自动重启管理。
 - [ ] 防火墙仅开放必要端口；MySQL 端口不应对公网开放，只允许应用服务连接。
 - [ ] 配置日志、进程守护/自动重启、健康检查和数据库备份，并实际验证恢复流程。
-- [ ] `STATIC_ROOT` 和生产静态文件服务当前未配置；部署 Django Admin 前应配置静态文件收集及由 Web 服务器/CDN 提供静态文件。
+- [ ] `STATIC_ROOT` 已设为 `backend/staticfiles`；部署 Django Admin 前运行 `python backend\manage.py collectstatic --noinput` 收集静态文件，并由 Web 服务器/CDN 直接提供 `STATIC_ROOT` 下的文件。
 
 ### 3. MySQL 与数据
 
@@ -301,10 +306,10 @@ Remove-Item scripts\.smoke-bundle.mjs
 - [ ] 微信公众平台配置与生产 API 一致的 HTTPS 服务器域名；生产构建前确认 `src/manifest.json` 中的 AppID 属于目标小程序，并关闭开发用 URL 校验豁免设置。
 - [ ] 从真实网络环境分别验证 H5、微信开发者工具和已发布小程序的注册、登录、快照读取/写入及登出行为。
 
-### 5. 微信密钥与认证功能
+### 5. 微信密钥与认证
 
-- [ ] `AppSecret` 只能保存在受控的后端环境变量/密钥管理服务，绝不能放入前端源码、`manifest.json`、小程序构建产物或 Git。
-- [ ] 当前项目尚未实现 Django 微信扫码/自动登录接口，也没有后端读取 `AppSecret` 的配置；因此上线版本只应宣传和启用已实现的手机号登录。若要开放微信登录，先实现服务端凭证交换、回调校验、错误处理和测试，再单独发布。
+- [ ] `AppSecret` 只能保存在受控的后端环境变量/密钥管理服务（`WECHAT_APPSECRET`），绝不能放入前端源码、`manifest.json`、小程序构建产物或 Git。
+- [ ] 微信小程序静默登录已实现：后端 `jscode2session` 用 code 换 openid、按 openid 找/建号并签发 Token。上线前在微信公众平台配置与生产 API 一致的服务器域名，并确认 `WECHAT_APPID`/`WECHAT_APPSECRET` 与目标小程序一致、接口错误处理（401/403）已验证。
 - [ ] 若 AppSecret 曾进入 Git 或构建产物，立即在微信公众平台轮换，并检查旧密钥是否仍有效。
 
 ### 6. 管理员、发布与验收

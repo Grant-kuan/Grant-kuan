@@ -98,10 +98,31 @@ AUTH_PASSWORD_VALIDATORS = []
 # 不写入仓库；未配置时微信登录接口返回配置错误，不影响手机号密码登录。
 WECHAT_APPID = os.environ.get("WECHAT_APPID", "").strip()
 WECHAT_APPSECRET = os.environ.get("WECHAT_APPSECRET", "").strip()
+
+# CORS 跨域来源白名单（逗号分隔，协议+域名，不带路径）。
+# 仅名单内的来源会被回显跨域头；小程序请求不带 Origin，无需配置此项。
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = "Asia/Shanghai"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 APPEND_SLASH = False
+
+# 传输安全：生产（DEBUG=0）强制 HTTPS、下发安全 Cookie 与 HSTS；开发模式关闭。
+# 前提：部署在反向代理之后，且代理转发 X-Forwarded-Proto 头（见 SECURE_PROXY_SSL_HEADER）。
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"

@@ -16,6 +16,7 @@ unpackage
 .env.*
 !.env.example
 backend/*.sqlite3
+backend/staticfiles/
 backend/__pycache__/
 backend/config/__pycache__/
 backend/backend_api/__pycache__/

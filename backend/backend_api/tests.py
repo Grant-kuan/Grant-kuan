@@ -209,7 +209,23 @@ class FrontendApiTests(TestCase):
 
         preflight = self.client.options("/api/v1/auth/register/")
         self.assertEqual(preflight.status_code, 204)
-        self.assertEqual(preflight["Access-Control-Allow-Origin"], "*")
+        self.assertNotIn("Access-Control-Allow-Origin", preflight)
+
+        allowed_preflight = self.client.options(
+            "/api/v1/auth/register/",
+            HTTP_ORIGIN="http://localhost:5173",
+        )
+        self.assertEqual(allowed_preflight.status_code, 204)
+        self.assertEqual(
+            allowed_preflight["Access-Control-Allow-Origin"],
+            "http://localhost:5173",
+        )
+
+        denied_preflight = self.client.options(
+            "/api/v1/auth/register/",
+            HTTP_ORIGIN="https://evil.example.com",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", denied_preflight)
 
     def test_frontend_user_auth_type_uses_chinese_display_labels(self):
         account = Account.objects.create_user(phone="13800000014", password="1234")
