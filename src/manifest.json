@@ -1,72 +1,74 @@
 {
-  "name": "记账备忘录",
-  "appid": "",
-  "description": "轻量记账与预算管理小程序，支持收支记录、分类统计、月度预算与本地数据存储",
-  "versionName": "1.0.0",
-  "versionCode": "100",
-  "transformPx": false,
-  "app-plus": {
-    "usingComponents": true,
-    "nvueStyleCompiler": "uni-app",
-    "compilerVersion": 3,
-    "splashscreen": {
-      "alwaysShowBeforeRender": true,
-      "waiting": true,
-      "autoclose": true,
-      "delay": 0
+    "name" : "记账备忘录",
+    "appid" : "__UNI__B3C3B1F",
+    "description" : "轻量记账与预算管理小程序，支持收支记录、分类统计、月度预算与本地数据存储",
+    "versionName" : "1.0.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        "modules" : {},
+        "distribute" : {
+            "android" : {
+                "packagename" : "com.grant.jizhang",
+                "minSdkVersion" : "21",
+                "targetSdkVersion" : "30",
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
+                ]
+            },
+            "ios" : {
+                "dSYMs" : false
+            },
+            "sdkConfigs" : {}
+        }
     },
-    "modules": {},
-    "distribute": {
-      "android": {
-        "packagename": "com.grant.jizhang",
-        "minSdkVersion": "21",
-        "targetSdkVersion": "30",
-        "permissions": [
-          "<uses-permission android:name=\"android.permission.INTERNET\"/>",
-          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>"
-        ]
-      },
-      "ios": {},
-      "sdkConfigs": {}
-    }
-  },
-  "quickapp": {},
-  "mp-weixin": {
-    "appid": "wx9e698c5704243138",
-    "setting": {
-      "urlCheck": false,
-      "es6": true,
-      "enhance": true,
-      "postcss": true,
-      "minified": true,
-      "bigPackageSizeSupport": true
+    "quickapp" : {},
+    "mp-weixin" : {
+        "appid" : "wx9e698c5704243138",
+        "setting" : {
+            "urlCheck" : false,
+            "es6" : true,
+            "enhance" : true,
+            "postcss" : true,
+            "minified" : true,
+            "bigPackageSizeSupport" : true
+        },
+        "usingComponents" : true,
+        "lazyCodeLoading" : "requiredComponents"
     },
-    "usingComponents": true,
-    "lazyCodeLoading": "requiredComponents"
-  },
-  "mp-alipay": {
-    "usingComponents": true
-  },
-  "mp-baidu": {
-    "usingComponents": true
-  },
-  "mp-toutiao": {
-    "usingComponents": true
-  },
-  "h5": {
-    "title": "记账备忘录",
-    "router": {
-      "mode": "hash"
+    "mp-alipay" : {
+        "usingComponents" : true
     },
-    "async": {
-      "loading": "AsyncLoading",
-      "error": "AsyncError",
-      "delay": 200,
-      "timeout": 60000
-    }
-  },
-  "uniStatistics": {
-    "enable": false
-  },
-  "vueVersion": "3"
+    "mp-baidu" : {
+        "usingComponents" : true
+    },
+    "mp-toutiao" : {
+        "usingComponents" : true
+    },
+    "h5" : {
+        "title" : "记账备忘录",
+        "router" : {
+            "mode" : "hash"
+        },
+        "async" : {
+            "loading" : "AsyncLoading",
+            "error" : "AsyncError",
+            "delay" : 200,
+            "timeout" : 60000
+        }
+    },
+    "uniStatistics" : {
+        "enable" : false
+    },
+    "vueVersion" : "3"
 }
