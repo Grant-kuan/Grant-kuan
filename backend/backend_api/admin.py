@@ -6,8 +6,8 @@ from django.utils.html import format_html, format_html_join
 
 from .forms import AccountAdminPasswordChangeForm, AccountChangeForm, AccountCreationForm
 from .models import Account, ApiToken, BackendSettings, FinanceSnapshot, FrontendUser
-admin.site.site_header = "记账备忘录管理"
-admin.site.site_title = "记账备忘录管理"
+admin.site.site_header = "记账本管理"
+admin.site.site_title = "记账本管理"
 admin.site.index_title = "数据管理"
 
 

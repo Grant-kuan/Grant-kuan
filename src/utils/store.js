@@ -437,6 +437,7 @@ export function addRecord(payload = {}) {
     accountId: account.id,
     accountName: account.name,
     note: String(payload.note || '').trim(),
+    barcode: String(payload.barcode || '').trim(),
     date,
     createdAt: new Date().toISOString(),
   }
@@ -760,7 +761,7 @@ export function importData(text) {
   return { ok: true, message: '数据导入成功' }
 }
 
-/** 账单去重指纹：日期 + 类型 + 金额 + 分类名 + 备注，避免重复导入同一文件 */
+/** 账单去重指纹：日期 + 类型 + 金额 + 分类名 + 备注 + 条码，避免重复导入同一文件 */
 function recordFingerprint(record) {
   return [
     record.date || '',
@@ -768,6 +769,7 @@ function recordFingerprint(record) {
     round2(record.amount),
     record.categoryName || '',
     record.note || '',
+    record.barcode || '',
   ].join('|')
 }
 
@@ -809,6 +811,7 @@ export function importBills(rows) {
       amount,
       categoryName: category.name,
       note: row.note,
+      barcode: row.barcode,
     })
     if (existing.has(fingerprint)) {
       duplicates += 1
@@ -826,6 +829,7 @@ export function importBills(rows) {
       accountId: account.id,
       accountName: account.name,
       note: String(row.note || '').trim(),
+      barcode: String(row.barcode || '').trim(),
       date: row.date || toDateStr(),
       createdAt: new Date().toISOString(),
     })

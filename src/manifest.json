@@ -1,5 +1,5 @@
 {
-    "name" : "记账备忘录",
+    "name" : "记账本",
     "appid" : "__UNI__B3C3B1F",
     "description" : "轻量记账与预算管理小程序，支持收支记录、分类统计、月度预算与本地数据存储",
     "versionName" : "1.1.3",
@@ -89,7 +89,7 @@
         "usingComponents" : true
     },
     "h5" : {
-        "title" : "记账备忘录",
+        "title" : "记账本",
         "router" : {
             "mode" : "hash"
         },

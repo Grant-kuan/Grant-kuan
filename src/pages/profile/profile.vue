@@ -115,7 +115,7 @@
         </view>
         <!-- #endif -->
         <view class="about-row">
-          <text class="about-name">记账备忘录</text>
+          <text class="about-name">记账本</text>
           <text class="about-version">{{ displayVersion }}</text>
         </view>
       </view>

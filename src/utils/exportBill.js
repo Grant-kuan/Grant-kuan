@@ -5,7 +5,7 @@
  * 由调用方在 #ifdef H5 分支内动态引入本文件，避免小程序 / App 打包拉入 xlsx 依赖。
  *
  * 表结构：
- *   表头：日期 / 类型 / 分类 / 账户 / 金额（元）/ 备注
+ *   表头：日期 / 类型 / 分类 / 账户 / 金额（元）/ 商品号 / 备注
  *   明细：收入记正数、支出记负数，便于整列求和；
  *   汇总：收入合计、支出合计、结余。
  */
@@ -31,7 +31,7 @@ export function exportBillToExcel(records, month) {
   const sorted = sortRecords(records || [])
 
   const rows = []
-  rows.push(['日期', '类型', '分类', '账户', '金额（元）', '备注'])
+  rows.push(['日期', '类型', '分类', '账户', '金额（元）', '商品号', '备注'])
 
   let income = 0
   let expense = 0
@@ -48,14 +48,15 @@ export function exportBillToExcel(records, month) {
       record.categoryName || '',
       record.accountName || '',
       record.type === 'income' ? round2(amount) : -round2(amount),
+      record.barcode || '',
       record.note || '',
     ])
   })
 
   rows.push([])
-  rows.push(['收入合计', '', '', '', round2(income), ''])
-  rows.push(['支出合计', '', '', '', -round2(expense), ''])
-  rows.push(['结余', '', '', '', round2(income - expense), ''])
+  rows.push(['收入合计', '', '', '', round2(income), '', ''])
+  rows.push(['支出合计', '', '', '', -round2(expense), '', ''])
+  rows.push(['结余', '', '', '', round2(income - expense), '', ''])
 
   const worksheet = XLSX.utils.aoa_to_sheet(rows)
   worksheet['!cols'] = [
@@ -64,6 +65,7 @@ export function exportBillToExcel(records, month) {
     { wch: 14 }, // 分类
     { wch: 14 }, // 账户
     { wch: 12 }, // 金额
+    { wch: 18 }, // 商品号
     { wch: 24 }, // 备注
   ]
 

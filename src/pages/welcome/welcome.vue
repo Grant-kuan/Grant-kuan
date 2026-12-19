@@ -4,7 +4,7 @@
     <view class="welcome-content">
       <view class="welcome-copy">
         <text class="welcome-kicker">WELCOME</text>
-        <text class="welcome-title">欢迎来到记账备忘录</text>
+        <text class="welcome-title">欢迎来到记账本</text>
         <text class="welcome-desc">记录每一笔收支，整理生活中的每一个想法。</text>
       </view>
 

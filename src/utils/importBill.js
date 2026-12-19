@@ -2,7 +2,7 @@
  * 账单明细 Excel / CSV 导入解析（仅 H5 浏览器环境）。
  *
  * 与 `exportBill.js` 导出的表结构对称：
- *   表头：日期 / 类型 / 分类 / 账户 / 金额（元）/ 备注
+ *   表头：日期 / 类型 / 分类 / 账户 / 金额（元）/ 商品号 / 备注
  * 本文件由账单页在 `#ifdef H5` 分支内动态引入，避免小程序 / App 打包拉入 xlsx 依赖。
  *
  * 解析后只做规整与分类、账户匹配，不直接写库；落库由 store.importBills 完成，
@@ -18,6 +18,7 @@ const COLUMN_ALIASES = {
   category: ['分类', '类别', '类目', 'category', 'class'],
   account: ['账户', '账号', '钱包', 'account', 'wallet'],
   amount: ['金额', '金额（元）', '金额(元)', '收支金额', 'amount', 'money', '金额元'],
+  barcode: ['商品号', '条码', '条码号', '商品编码', '商品条码', 'barcode', 'barCode', 'code'],
   note: ['备注', '说明', '摘要', 'note', 'memo', 'remark', 'comment'],
 }
 
@@ -28,9 +29,9 @@ function normalizeHeader(value) {
   return String(value || '').trim().toLowerCase().replace(/\s+/g, '')
 }
 
-/** 建立表头列索引：返回 { date, type, category, account, amount, note }（缺项为 -1） */
+/** 建立表头列索引：返回 { date, type, category, account, amount, barcode, note }（缺项为 -1） */
 function mapColumns(headerRow) {
-  const columns = { date: -1, type: -1, category: -1, account: -1, amount: -1, note: -1 }
+  const columns = { date: -1, type: -1, category: -1, account: -1, amount: -1, barcode: -1, note: -1 }
   headerRow.forEach((cell, index) => {
     const key = normalizeHeader(cell)
     if (!key) return
@@ -180,6 +181,7 @@ export function parseBillFile(data, { categories = [], accounts = [] } = {}) {
       accountId: account.id,
       accountName: account.name,
       note: String(columns.note >= 0 ? cells[columns.note] : '').trim(),
+      barcode: String(columns.barcode >= 0 ? cells[columns.barcode] : '').trim(),
       date: normalizeDate(columns.date >= 0 ? cells[columns.date] : ''),
     })
   }

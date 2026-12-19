@@ -98,7 +98,7 @@
               <view class="record-main">
                 <text class="record-title">{{ record.categoryName }}</text>
                 <text class="record-sub">
-                  {{ record.accountName }}<text v-if="record.note"> · {{ record.note }}</text>
+                  {{ record.accountName }}<text v-if="record.note"> · {{ record.note }}</text><text v-if="record.barcode"> · □{{ record.barcode }}</text>
                 </text>
               </view>
               <text class="record-amount" :class="record.type">

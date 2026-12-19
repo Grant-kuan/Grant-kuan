@@ -116,6 +116,26 @@
             </view>
           </view>
         </picker>
+        <view class="form-row form-row--barcode">
+          <text class="form-row__label">商品号</text>
+          <input
+            v-model="form.barcode"
+            class="form-row__input form-row__input--barcode"
+            maxlength="32"
+            placeholder="扫码或输入条码"
+            placeholder-class="note-placeholder"
+            @input="onBarcodeInput"
+          />
+          <!-- #ifndef H5 -->
+          <view class="scan-btn" @click="scanBarcode">
+            <view class="scan-corner scan-corner--tl"></view>
+            <view class="scan-corner scan-corner--tr"></view>
+            <view class="scan-corner scan-corner--bl"></view>
+            <view class="scan-corner scan-corner--br"></view>
+            <view class="scan-line"></view>
+          </view>
+          <!-- #endif -->
+        </view>
         <view class="form-row form-row--note">
           <text class="form-row__label">备注</text>
           <input
@@ -148,9 +168,10 @@ const form = reactive({
   type: 'expense',
   amount: '',
   categoryId: '',
-  accountId: store.accounts[0]?.id || '',
+  accountId: '',
   date: today,
   note: '',
+  barcode: '',
 })
 
 const expenseCategories = computed(() => store.categories.filter((c) => c.type === 'expense'))
@@ -166,17 +187,12 @@ const selectedAccount = computed(() =>
 )
 const activeDropdown = ref('')
 
-// 默认选中当前类型第一个分类
-if (!form.categoryId && currentCategories.value.length) {
-  form.categoryId = currentCategories.value[0].id
-}
-
 function switchType(type) {
   form.type = type
   closeDropdown()
   const list = type === 'expense' ? expenseCategories.value : incomeCategories.value
   if (!list.some((c) => c.id === form.categoryId)) {
-    form.categoryId = list[0]?.id || ''
+    form.categoryId = ''
   }
 }
 
@@ -218,6 +234,26 @@ function onAmountInput(event) {
 
 function onDateChange(event) {
   form.date = event.detail.value
+}
+
+function onBarcodeInput(event) {
+  form.barcode = String(event.detail.value || '').replace(/\s+/g, '')
+}
+
+function scanBarcode() {
+  // #ifndef H5
+  uni.scanCode({
+    onlyFromCamera: false,
+    scanType: ['barCode'],
+    success: (res) => {
+      const code = String(res.result || '').trim()
+      if (code) form.barcode = code
+    },
+    fail: () => {
+      uni.showToast({ title: '扫码已取消', icon: 'none' })
+    },
+  })
+  // #endif
 }
 
 function save() {

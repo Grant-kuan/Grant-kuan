@@ -3,7 +3,7 @@
     <view class="auth-overlay"></view>
     <view class="auth-content">
       <view class="auth-brand">
-        <text class="auth-brand__title">记账备忘录</text>
+        <text class="auth-brand__title">记账本</text>
       </view>
 
       <view class="auth-card">

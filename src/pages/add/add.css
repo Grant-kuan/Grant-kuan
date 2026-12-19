@@ -164,6 +164,66 @@
   border-bottom: none;
 }
 
+.form-row__input--barcode {
+  margin-left: 16rpx;
+  text-align: left;
+  letter-spacing: 1rpx;
+}
+
+.scan-btn {
+  position: relative;
+  margin-left: 16rpx;
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.scan-corner {
+  position: absolute;
+  width: 20rpx;
+  height: 20rpx;
+  border-color: #98a1af;
+  border-style: solid;
+  border-width: 0;
+}
+
+.scan-corner--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 3rpx;
+  border-left-width: 3rpx;
+}
+
+.scan-corner--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 3rpx;
+  border-right-width: 3rpx;
+}
+
+.scan-corner--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 3rpx;
+  border-left-width: 3rpx;
+}
+
+.scan-corner--br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 3rpx;
+  border-right-width: 3rpx;
+}
+
+.scan-line {
+  position: absolute;
+  top: 50%;
+  left: 8rpx;
+  right: 8rpx;
+  height: 3rpx;
+  background: #98a1af;
+  transform: translateY(-50%);
+}
+
 .form-row__label {
   color: #1d2b40;
   font-size: calc(28rpx + 3px);
