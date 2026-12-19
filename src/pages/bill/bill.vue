@@ -21,7 +21,15 @@
           </picker>
           <view class="head-actions">
             <!-- #ifdef H5 -->
+            <view class="head-action" @click="onImportBill">导入 Excel</view>
             <view class="head-action" @click="onExportBill">导出 Excel</view>
+            <input
+              ref="importFile"
+              class="import-file"
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              @change="onFilePicked"
+            />
             <!-- #endif -->
             <view class="month-now" @click="backThisMonth">本月</view>
           </view>
@@ -145,6 +153,7 @@ import {
   monthBalance,
   selectMonth,
   deleteRecord,
+  importBills,
   refreshFromCloud,
 } from '@/utils/store.js'
 import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
@@ -204,6 +213,37 @@ function backThisMonth() {
 }
 
 // #ifdef H5
+const importFile = ref(null)
+
+function onImportBill() {
+  importFile.value?.click?.()
+}
+
+async function onFilePicked(event) {
+  const file = event.target?.files?.[0]
+  if (!file) return
+  try {
+    const buffer = await file.arrayBuffer()
+    const { parseBillFile } = await import('@/utils/importBill.js')
+    const parsed = parseBillFile(buffer, {
+      categories: store.categories,
+      accounts: store.accounts,
+    })
+    if (!parsed.ok) {
+      uni.showToast({ title: parsed.message, icon: 'none' })
+      return
+    }
+    const result = importBills(parsed.rows)
+    uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+  } catch (error) {
+    console.warn('[bill] 导入 Excel 失败', error)
+    uni.showToast({ title: '导入失败，请重试', icon: 'none' })
+  } finally {
+    // 清空选择，允许重复导入同一文件
+    if (event.target) event.target.value = ''
+  }
+}
+
 async function onExportBill() {
   if (!monthRecords.value.length) {
     uni.showToast({ title: '本月暂无账目，无法导出', icon: 'none' })

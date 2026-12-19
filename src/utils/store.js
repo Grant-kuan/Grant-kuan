@@ -760,6 +760,95 @@ export function importData(text) {
   return { ok: true, message: '数据导入成功' }
 }
 
+/** 账单去重指纹：日期 + 类型 + 金额 + 分类名 + 备注，避免重复导入同一文件 */
+function recordFingerprint(record) {
+  return [
+    record.date || '',
+    record.type || '',
+    round2(record.amount),
+    record.categoryName || '',
+    record.note || '',
+  ].join('|')
+}
+
+/**
+ * 批量导入已规整的账单明细（来自 importBill.js 解析结果）。
+ * 逐条校验分类 / 账户 / 金额，按指纹去重，并同步调整账户余额后持久化。
+ * @param {Array} rows 规整账单行
+ * @returns {{ ok: boolean, message: string, imported: number, skipped: number, duplicates: number }}
+ */
+export function importBills(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  if (!list.length) {
+    return { ok: false, message: '没有可导入的账单', imported: 0, skipped: 0, duplicates: 0 }
+  }
+
+  const existing = new Set(store.records.map(recordFingerprint))
+  const imported = []
+  let duplicates = 0
+  let skipped = 0
+
+  list.forEach((row) => {
+    const type = row.type
+    const amount = round2(row.amount)
+    const account = getAccount(row.accountId)
+    const category = getCategory(row.categoryId)
+    if (
+      !['expense', 'income'].includes(type) ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !account ||
+      !category
+    ) {
+      skipped += 1
+      return
+    }
+    const fingerprint = recordFingerprint({
+      date: row.date,
+      type,
+      amount,
+      categoryName: category.name,
+      note: row.note,
+    })
+    if (existing.has(fingerprint)) {
+      duplicates += 1
+      return
+    }
+    existing.add(fingerprint)
+
+    imported.push({
+      id: genId(),
+      type,
+      amount,
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryIcon: category.icon,
+      accountId: account.id,
+      accountName: account.name,
+      note: String(row.note || '').trim(),
+      date: row.date || toDateStr(),
+      createdAt: new Date().toISOString(),
+    })
+    account.balance = round2(Number(account.balance || 0) + (type === 'income' ? amount : -amount))
+  })
+
+  if (imported.length) {
+    store.records = [...imported, ...store.records]
+    persist({ allowEmpty: true })
+  }
+
+  const parts = [`成功导入 ${imported.length} 笔`]
+  if (duplicates) parts.push(`重复跳过 ${duplicates} 笔`)
+  if (skipped) parts.push(`无效跳过 ${skipped} 笔`)
+  return {
+    ok: imported.length > 0,
+    message: parts.join('，'),
+    imported: imported.length,
+    skipped,
+    duplicates,
+  }
+}
+
 /** 清空全部数据（保留空的默认账户、分类与笔记分类） */
 export function clearAllData() {
   store.records = []
