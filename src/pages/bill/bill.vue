@@ -26,13 +26,6 @@
             <!-- #ifdef H5 -->
             <view class="head-action" @click="onImportBill">导入 Excel</view>
             <view class="head-action" @click="onExportBill">导出 Excel</view>
-            <input
-              ref="importFile"
-              class="import-file"
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              @change="onFilePicked"
-            />
             <!-- #endif -->
             <view class="month-now" @click="backThisMonth">本月</view>
           </view>
@@ -101,7 +94,7 @@
               <view class="record-main">
                 <text class="record-title">{{ record.categoryName }}</text>
                 <text class="record-sub">
-                  {{ record.accountName }}<text v-if="record.note"> · {{ record.note }}</text><text v-if="record.barcode"> · □{{ record.barcode }}</text>
+                  {{ record.accountName }}<text v-if="record.note"> · {{ record.note }}</text><text v-if="record.barcode"> · 商品单号:{{ record.barcode }}</text>
                 </text>
               </view>
               <text class="record-amount" :class="record.type">
@@ -163,6 +156,8 @@ import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/form
 import { safeAreaBottom } from '@/utils/system.js'
 // CSV 纯解析（不含 xlsx），App / H5 共用静态引入；xlsx 解析仍由 H5 动态懒加载
 import { parseCsvText } from '@/utils/importBillRows.js'
+// App(Android) 原生文件选择（uni.chooseFile 在 App 端不兼容）；H5 编译期掏空
+import { pickTextFileText } from '@/utils/appFilePicker.js'
 import { useSwipeTabs } from '@/utils/swipeTabs.js'
 
 const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('bill')
@@ -218,35 +213,44 @@ function backThisMonth() {
 }
 
 // #ifdef H5
-const importFile = ref(null)
-
+/**
+ * H5 动态创建原生 file input。
+ * 模板内的 <input> 会被 uni-app 编译成 uni-input 组件，不渲染 file 原生控件，
+ * 其 ref.click() 无法弹出系统文件选择器，因此直接在 DOM 层创建并挂载。
+ */
 function onImportBill() {
-  importFile.value?.click?.()
-}
-
-async function onFilePicked(event) {
-  const file = event.target?.files?.[0]
-  if (!file) return
-  try {
-    const buffer = await file.arrayBuffer()
-    const { parseBillFile } = await import('@/utils/importBill.js')
-    const parsed = parseBillFile(buffer, {
-      categories: store.categories,
-      accounts: store.accounts,
-    })
-    if (!parsed.ok) {
-      uni.showToast({ title: parsed.message, icon: 'none' })
-      return
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.xlsx,.xls,.csv'
+  input.style.display = 'none'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      uni.showLoading({ title: '读取账单…', mask: true })
+      const buffer = await file.arrayBuffer()
+      const { parseBillFile } = await import('@/utils/importBill.js')
+      const parsed = parseBillFile(buffer, {
+        categories: store.categories,
+        accounts: store.accounts,
+      })
+      if (!parsed.ok) {
+        uni.showToast({ title: parsed.message, icon: 'none' })
+        return
+      }
+      const result = importBills(parsed.rows)
+      uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+    } catch (error) {
+      console.warn('[bill] 导入 Excel 失败', error)
+      uni.showToast({ title: '导入失败，请重试', icon: 'none' })
+    } finally {
+      input.value = ''
+      input.remove()
+      uni.hideLoading()
     }
-    const result = importBills(parsed.rows)
-    uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
-  } catch (error) {
-    console.warn('[bill] 导入 Excel 失败', error)
-    uni.showToast({ title: '导入失败，请重试', icon: 'none' })
-  } finally {
-    // 清空选择，允许重复导入同一文件
-    if (event.target) event.target.value = ''
   }
+  document.body.appendChild(input)
+  input.click()
 }
 
 async function onExportBill() {
@@ -266,57 +270,30 @@ async function onExportBill() {
 // #endif
 
 // #ifdef APP-PLUS
-/** 用 5+ IO 读取本地文件为文本（UTF-8）。 */
-function readLocalText(path) {
-  return new Promise((resolve, reject) => {
-    plus.io.resolveLocalFileSystemURL(
-      path,
-      (entry) =>
-        entry.file((file) => {
-          const reader = new plus.io.FileReader()
-          reader.onloadend = (event) => resolve(String(event.target?.result || ''))
-          reader.onerror = () => reject(new Error('读取账单文件失败'))
-          reader.readAsText(file, 'utf-8')
-        }),
-      () => reject(new Error('无法访问所选文件')),
-    )
-  })
-}
-
 /** App 端选择手机里的微信 / 支付宝账单 CSV 并导入（纯 CSV 解析，不带 xlsx 依赖）。 */
-function onAppImportBill() {
-  uni.chooseFile({
-    count: 1,
-    type: 'file',
-    extensions: ['csv'],
-    success: async (res) => {
-      const path = res.tempFilePaths?.[0] || res.tempFiles?.[0]?.path
-      if (!path) return
-      try {
-        uni.showLoading({ title: '读取账单…', mask: true })
-        const text = await readLocalText(path)
-        const parsed = parseCsvText(text, {
-          categories: store.categories,
-          accounts: store.accounts,
-        })
-        if (!parsed.ok) {
-          uni.showToast({ title: parsed.message, icon: 'none' })
-          return
-        }
-        const result = importBills(parsed.rows)
-        uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
-      } catch (error) {
-        console.warn('[bill] App 导入账单失败', error)
-        uni.showToast({ title: error.message || '导入失败，请重试', icon: 'none' })
-      } finally {
-        uni.hideLoading()
-      }
-    },
-    fail: (error) => {
-      if (error && /cancel|取消/i.test(error.errMsg || '')) return
-      uni.showToast({ title: '未选择账单文件', icon: 'none' })
-    },
-  })
+async function onAppImportBill() {
+  try {
+    uni.showLoading({ title: '读取账单…', mask: true })
+    const text = await pickTextFileText()
+    const parsed = parseCsvText(text, {
+      categories: store.categories,
+      accounts: store.accounts,
+    })
+    if (!parsed.ok) {
+      uni.showToast({ title: parsed.message, icon: 'none' })
+      return
+    }
+    const result = importBills(parsed.rows)
+    uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+  } catch (error) {
+    const msg = String((error && error.message) || '')
+    // 用户在系统选择器里取消，不做提示
+    if (/取消/.test(msg)) return
+    console.warn('[bill] App 导入账单失败', error)
+    uni.showToast({ title: msg || '导入失败，请重试', icon: 'none' })
+  } finally {
+    uni.hideLoading()
+  }
 }
 // #endif
 
