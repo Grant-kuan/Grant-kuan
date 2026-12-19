@@ -51,3 +51,31 @@ export const menuRightSpace = menuButton
   ? windowWidth - menuButton.left + 10
   : 16
 
+/**
+ * 解析 query 字符串为对象（不依赖 URLSearchParams，兼容 App 低版本运行环境）。
+ * 输入形如 `a=1&b=2`，自动 decodeURIComponent，解码失败时保留原值。
+ * @param {string} query `?` 之后的查询串（不含前导问号）
+ * @returns {Record<string, string>}
+ */
+export function parseQueryString(query = '') {
+  const result = {}
+  String(query || '')
+    .split('&')
+    .forEach((pair) => {
+      if (!pair) return
+      const eq = pair.indexOf('=')
+      const rawKey = eq === -1 ? pair : pair.slice(0, eq)
+      const rawValue = eq === -1 ? '' : pair.slice(eq + 1)
+      let key = rawKey
+      let value = rawValue
+      try {
+        key = decodeURIComponent(rawKey)
+        value = decodeURIComponent(rawValue)
+      } catch (error) {
+        // 解码失败时保留原始字符串
+      }
+      result[key] = value
+    })
+  return result
+}
+

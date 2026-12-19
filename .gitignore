@@ -30,6 +30,7 @@ backend/backend_api/management/commands/__pycache__/
 .idea
 .vscode/*
 !.vscode/extensions.json
+.hbuilderx/
 *.suo
 *.ntvs*
 *.njsproj

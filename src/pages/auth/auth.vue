@@ -99,6 +99,7 @@ import {
   applyBackendSession,
 } from '@/utils/auth.js'
 import { initStore } from '@/utils/store.js'
+import { parseQueryString } from '@/utils/system.js'
 
 const mode = ref('login')
 const phone = ref('')
@@ -120,11 +121,11 @@ onMounted(async () => {
     typeof window !== 'undefined'
       ? window.location.hash.split('?')[1] || ''
       : ''
-  const params = new URLSearchParams(query)
+  const params = parseQueryString(query)
   const backendSession = applyBackendSession({
-    token: params.get('backendToken') || '',
-    userId: params.get('backendUserId') || '',
-    phone: params.get('backendPhone') || '',
+    token: params.backendToken || '',
+    userId: params.backendUserId || '',
+    phone: params.backendPhone || '',
   })
   if (backendSession.ok) {
     await enterApp()
