@@ -160,7 +160,7 @@
 import { reactive, computed, ref } from 'vue'
 import { store, addRecord } from '@/utils/store.js'
 import { toDateStr } from '@/utils/format.js'
-import { safeAreaBottom } from '@/utils/system.js'
+import { safeAreaBottom, requestCameraPermission } from '@/utils/system.js'
 
 const today = toDateStr()
 
@@ -242,17 +242,53 @@ function onBarcodeInput(event) {
 
 function scanBarcode() {
   // #ifndef H5
-  uni.scanCode({
-    onlyFromCamera: false,
-    scanType: ['barCode'],
-    success: (res) => {
-      const code = String(res.result || '').trim()
-      if (code) form.barcode = code
-    },
-    fail: () => {
-      uni.showToast({ title: '扫码已取消', icon: 'none' })
-    },
+  requestCameraPermission().then((granted) => {
+    if (!granted) {
+      uni.showModal({
+        title: '未获得相机权限',
+        content: '扫码需要使用相机，请在系统设置中允许记账本使用相机后重试。',
+        confirmText: '去设置',
+        success: (modal) => {
+          if (modal.confirm) openAppSettings()
+        },
+      })
+      return
+    }
+    uni.scanCode({
+      onlyFromCamera: false,
+      scanType: ['barCode'],
+      success: (res) => {
+        const code = String(res.result || '').trim()
+        if (code) form.barcode = code
+      },
+      fail: (err) => {
+        const msg = String((err && err.errMsg) || '').toLowerCase()
+        const noPermission = /authorize|permission|auth|camera|denied/.test(msg)
+        uni.showToast({
+          title: noPermission ? '未获得相机权限' : '扫码已取消',
+          icon: 'none',
+        })
+      },
+    })
   })
+  // #endif
+}
+
+function openAppSettings() {
+  // #ifdef APP-PLUS
+  try {
+    const main = plus.android.runtimeMainActivity()
+    const intent = plus.android.newObject(
+      'android.content.Intent',
+      main,
+      'android.settings.APPLICATION_DETAILS_SETTINGS',
+    )
+    const Uri = plus.android.importClass('android.net.Uri')
+    intent.setData(Uri.fromParts('package', main.getPackageName(), null))
+    main.startActivity(intent)
+  } catch (error) {
+    // 跳转设置失败时忽略，用户可手动到系统设置开启
+  }
   // #endif
 }
 

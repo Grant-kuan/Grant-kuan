@@ -79,3 +79,38 @@ export function parseQueryString(query = '') {
   return result
 }
 
+const CAMERA_PERMISSION = 'android.permission.CAMERA'
+
+/**
+ * App 端申请相机（扫码）权限。
+ * 已授权或非 App 端直接 resolve(true)；未授权则弹系统授权框，按授权结果 resolve 布尔值。
+ * @returns {Promise<boolean>} 最终是否已获得相机权限
+ */
+export function requestCameraPermission() {
+  // #ifndef APP-PLUS
+  return Promise.resolve(true)
+  // #endif
+  // #ifdef APP-PLUS
+  return new Promise((resolve) => {
+    if (typeof plus === 'undefined' || !plus.android) {
+      resolve(true)
+      return
+    }
+    try {
+      // 已授权的权限会直接进入 granted，未授权才弹系统授权框
+      plus.android.requestPermissions(
+        [CAMERA_PERMISSION],
+        (res) => {
+          const list = (res && res.granted) || []
+          resolve(list.indexOf(CAMERA_PERMISSION) >= 0)
+        },
+        () => resolve(false),
+      )
+    } catch (error) {
+      // 权限检测异常时不阻塞，交给扫码 API 自身的授权/报错流程
+      resolve(true)
+    }
+  })
+  // #endif
+}
+
