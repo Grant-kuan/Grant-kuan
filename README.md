@@ -91,7 +91,7 @@ Copy-Item .env.example .env
 
 | 变量 | 用途 |
 | --- | --- |
-| `VITE_API_BASE_URL` | 前端 API 根地址，例如 `https://api.zxtselect.com/api/v1` |
+| `VITE_API_BASE_URL` | 前端 API 根地址，例如 `https://api.zxtselect.com/api/v1`；可选，H5 同源部署时默认走相对路径 `/api/v1`，仅独立域名或本地开发时需要覆盖 |
 | `DJANGO_SECRET_KEY` | Django 密钥；生产环境必须换成随机值 |
 | `DJANGO_DEBUG` | Django 调试模式，生产环境设为 `0` |
 | `DJANGO_ALLOWED_HOSTS` | 允许访问后端的主机名/IP，以逗号分隔 |
@@ -326,7 +326,7 @@ Remove-Item scripts\.smoke-bundle.mjs
 
 ### 4. 前端生产 API 与构建
 
-- [ ] 在构建前设置生产 API 根地址；`VITE_API_BASE_URL` 是构建时变量，会写入前端构建产物，不应包含密钥：
+- [ ] H5 与 API 同源部署时，前端默认用相对路径 `/api/v1`（经 Nginx `/api/` 反代），无需构建期注入；若 H5 使用独立域名，才需在构建前设置 `VITE_API_BASE_URL`（构建时变量，写入产物，不含密钥）：
 
   ```powershell
   $env:VITE_API_BASE_URL="https://api.zxtselect.com/api/v1"

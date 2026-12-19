@@ -1,12 +1,11 @@
 /**
  * 后端 API 封装（本地优先、云端同步）。
  *
- * 基址优先级：构建期 VITE_API_BASE_URL > 内置生产地址（App/小程序）
- * > H5 当前页面域名:8000 回退。未配置环境变量时，App/小程序直接走内置生产地址，
- * 不会回退到 127.0.0.1:8000。
+ * 基址优先级：构建期 VITE_API_BASE_URL > H5 同源相对路径 `/api/v1` >
+ * App/小程序内置生产地址。H5 与后端 API 同域部署，由 Nginx 把 `/api/`
+ * 反代到 Gunicorn，因此相对路径即可，不再回退到本机 `:8000`。
  * 注册 / 登录 / 数据快照会使用云端后端。
- *   1. 在项目根目录新建 .env（或在构建环境配置）：
- *        VITE_API_BASE_URL=https://api.zxtselect.com/api/v1
+ *   1. 需要覆盖基址时在构建环境配置 `VITE_API_BASE_URL=https://<域名>/api/v1`。
  *   2. 登录后按账号保存 token（grant_token_v2:<userId>），刷新 / 重进自动续登。
  * 3. store.js 会在本地保存后异步同步快照，并在登录后拉取云端快照。
  *
@@ -20,11 +19,10 @@
 const PRODUCTION_API_BASE_URL = 'https://api.zxtselect.com/api/v1'
 
 function getDefaultApiBaseUrl() {
-  // H5 浏览器环境：按当前页面域名回退（本地开发时连本机后端）。
+  // H5 浏览器：与后端 API 同源部署，用相对路径走 Nginx /api/ 反代，
+  // 即使未注入环境变量也不会连到本机 :8000。
   if (typeof window !== 'undefined' && window.location?.hostname) {
-    const protocol =
-      window.location.protocol === 'https:' ? 'https' : 'http'
-    return `${protocol}://${window.location.hostname}:8000/api/v1`
+    return '/api/v1'
   }
   // App 与小程序：无 location，直接走内置生产地址。
   return PRODUCTION_API_BASE_URL
