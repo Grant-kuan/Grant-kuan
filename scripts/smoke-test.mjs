@@ -51,7 +51,7 @@ function assert(cond, msg) {
   }
 }
 
-assert(!auth.users.some((user) => user.id === 'legacy-default'), '默认账号已从账号列表移除')
+assert(auth.currentUser && auth.currentUser.id === 'smoke-user', '当前会话由 currentUser 表示，不维护本地账号清单')
 
 assert(store.records.length === 0 && store.notes.length === 0, '新账号使用独立空数据，不复制示例账目')
 assert(store.accounts.every((account) => account.balance === 0), '新账号默认余额不带示例数据')
@@ -234,8 +234,8 @@ store.profile.nickname = '账号 A 私有资料'
 saveStore()
 setToken('token-a', 'smoke-user')
 setToken('token-b', 'smoke-user-b')
-assert(getToken('smoke-user') === 'token-a', '账号 A 只读取自己的 Token')
-assert(getToken('smoke-user-b') === 'token-b', '账号 B 只读取自己的 Token')
+assert(getToken('smoke-user-b') === 'token-b', '内存令牌属于当前登录账号')
+assert(getToken('smoke-user') === '', '非当前账号不持有内存令牌')
 
 uni.setStorageSync(
   'grant_finance_v1',
@@ -252,13 +252,7 @@ assert(store.profile.nickname === '账号 A 私有资料', '切回账号 A 后�
 setToken('', 'smoke-user')
 setToken('', 'smoke-user-b')
 
-auth.users.push({
-  id: 'stale-local-user',
-  phone: '13800000025',
-  passwordHash: 'old-hash',
-  salt: 'old-salt',
-  authType: 'password',
-})
+// 模拟上一账号退出后残留在本地的快照与令牌；重新注册后新账号不得读取旧号数据
 uni.setStorageSync(
   getUserStorageKey('stale-local-user'),
   JSON.stringify({ records: [{ id: 'deleted-account-data' }] }),
@@ -267,14 +261,15 @@ setToken('old-user-token', 'stale-local-user')
 const reRegistered = await registerAccount({ phone: '13800000025', password: '1234' })
 assert(reRegistered.ok, '后端已删除账号后可使用原手机号重新注册')
 assert(
-  auth.users.filter((user) => user.phone === '13800000025').length === 1,
-  '重新注册替换陈旧本地账号，不产生重复用户',
+  reRegistered.user && reRegistered.user.id === 'server-13800000025',
+  '重新注册以后端返回的新账号为准，不沿用本地陈旧账号',
 )
+await initStore(true)
 assert(
-  !uni.getStorageSync(getUserStorageKey('stale-local-user')) &&
-    getToken('stale-local-user') === '',
-  '重新注册清除已删除账号的本地数据与 Token',
+  !store.records.some((r) => r.id === 'deleted-account-data'),
+  '新账号不读取上一账号残留的本地快照',
 )
+assert(getToken('stale-local-user') === '', '旧账号不再持有内存令牌')
 
 const originalRequest = uni.request
 let redirectedTo = ''

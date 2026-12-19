@@ -86,20 +86,44 @@ export function downloadAndInstallApk(apkUrl, onProgress) {
       return
     }
 
-    const filename = `_grant_update_${Date.now()}.apk`
+    const filename = `_doc/update/_grant_update_${Date.now()}.apk`
     const fail = (message) => reject(new Error(message))
+
+    const installApk = (filePath) => {
+      plus.runtime.install(
+        filePath,
+        { force: false },
+        () => resolve(true),
+        (error) => {
+          const reason = error && error.message ? error.message : ''
+          fail(`安装未完成${reason ? `：${reason}` : ''}，可手动下载安装；若被系统拦截，请卸载旧版后重试`)
+        }
+      )
+      // Android 安装 APK 成功后不回调 success；安装器一旦调起立即收尾，
+      // 避免等待遮罩与系统安装界面叠加造成卡死观感
+      setTimeout(() => resolve(true), 100)
+    }
 
     const task = plus.downloader.createDownload(
       apkUrl,
-      { filename, timeout: 60000 },
+      // downloader 保存路径必须以 _doc/、_downloads/ 等约定前缀开头；
+      // 只给裸文件名会落到默认目录，回调路径与读取路径不一致，导致本地文件解析失败。
+      { filename, timeout: 60000, retry: 2 },
       (download, status) => {
         if (status !== 200 || !download || !download.filename) {
           fail('新版本下载失败，请检查网络后重试')
           return
         }
-        // 校验本地安装包完整，避免损坏包进入系统安装器
+        const localPath = download.filename
+
+        // 把相对路径转成安装器可识别的真实路径（file:// 绝对路径）
+        const resolveRealPath = (path) =>
+          plus.io && typeof plus.io.convertLocalFileSystemURL === 'function'
+            ? plus.io.convertLocalFileSystemURL(path) || path
+            : path
+
         plus.io.resolveLocalFileSystemURL(
-          download.filename,
+          localPath,
           (entry) => {
             entry.getMetadata(
               (meta) => {
@@ -108,23 +132,14 @@ export function downloadAndInstallApk(apkUrl, onProgress) {
                   fail('安装包不完整，请重新下载')
                   return
                 }
-                plus.runtime.install(
-                  download.filename,
-                  { force: false },
-                  () => resolve(true),
-                  (error) => {
-                    const reason = error && error.message ? error.message : ''
-                    fail(`安装未完成${reason ? `：${reason}` : ''}，可手动下载安装；若被系统拦截，请卸载旧版后重试`)
-                  }
-                )
-                // Android 安装 APK 成功后不回调 success；安装器一旦调起立即收尾，
-                // 避免等待遮罩与系统安装界面叠加造成卡死观感
-                setTimeout(() => resolve(true), 100)
+                installApk(resolveRealPath(localPath))
               },
-              () => fail('安装包读取失败，请重新下载')
+              // 元信息读取失败不直接判死，回退用原路径尝试安装
+              () => installApk(resolveRealPath(localPath))
             )
           },
-          () => fail('安装包读取失败，请重新下载')
+          // 本地条目解析失败也回退原路径安装，避免误报「读取失败」
+          () => installApk(resolveRealPath(localPath))
         )
       }
     )

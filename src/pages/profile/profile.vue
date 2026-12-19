@@ -321,7 +321,12 @@ async function startUpdate() {
       // #endif
     })
   } catch (error) {
+    // #ifdef APP-PLUS
+    offerBrowserDownload(latest.apkUrl, error.message)
+    // #endif
+    // #ifndef APP-PLUS
     uni.showToast({ title: error.message || '更新失败，请稍后重试', icon: 'none' })
+    // #endif
   } finally {
     // #ifdef APP-PLUS
     if (waitingBox) {
@@ -331,6 +336,20 @@ async function startUpdate() {
     // #endif
     installing.value = false
   }
+}
+
+// App 内下载器失效时的兜底：用系统浏览器打开 APK 链接，走浏览器下载与安装
+function offerBrowserDownload(apkUrl, message) {
+  if (!apkUrl || typeof plus === 'undefined' || !plus.runtime) return
+  uni.showModal({
+    title: '应用内下载未能完成',
+    content: `${message || '更新包下载失败'}。是否改用手机浏览器下载安装？`,
+    confirmText: '浏览器下载',
+    cancelText: '取消',
+    success: (res) => {
+      if (res.confirm) plus.runtime.openURL(apkUrl)
+    },
+  })
 }
 
 onShow(() => {
