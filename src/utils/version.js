@@ -49,6 +49,114 @@ export function hasUpdate(latest, current) {
   return compareVersionName(latest.versionName, current.versionName) > 0
 }
 
+/* ===================== 热更新（wgt 资源包） ===================== */
+
+// 本地已安装的 wgt 资源版本号（记录在存储里，用于和后端 wgtVersion 比对）。
+const WGT_VERSION_KEY = 'grant_wgt_version_v1'
+
+/** 读取本地已安装的 wgt 资源版本号（未安装过返回空串）。 */
+export function getLocalWgtVersion() {
+  try {
+    return String(uni.getStorageSync(WGT_VERSION_KEY) || '')
+  } catch (error) {
+    return ''
+  }
+}
+
+function setLocalWgtVersion(version) {
+  try {
+    uni.setStorageSync(WGT_VERSION_KEY, String(version || ''))
+  } catch (error) {
+    console.warn('[wgt] 保存资源版本失败', error)
+  }
+}
+
+/**
+ * 判断是否有可下发的热更新包：后端 wgtUrl 与 wgtVersion 均非空，且 wgtVersion
+ * 与本地已安装版本不一致。wgtVersion 为空表示当前没有热更新包，走 APK 全量更新。
+ */
+export function hasWgtUpdate(latest) {
+  if (!latest || !latest.wgtUrl || !latest.wgtVersion) return false
+  return String(latest.wgtVersion) !== getLocalWgtVersion()
+}
+
+/**
+ * 下载 wgt 资源包并安装，安装成功后重启 App 生效（仅 APP-PLUS）。
+ *
+ * wgt 只含 JS/UI 资源，不能更新原生层、权限与 SDK；这类变更仍需 APK 全量安装。
+ * 安装成功回调后写入本地 wgtVersion 并重启，避免下次启动重复安装。
+ *
+ * @param {string} wgtUrl wgt 包下载地址
+ * @param {string} wgtVersion 后端资源版本号（安装成功后记录）
+ * @param {(ratio:number)=>void} [onProgress] 下载进度回调（0~1）
+ * @returns {Promise<boolean>} 安装流程已触发
+ */
+export function downloadAndInstallWgt(wgtUrl, wgtVersion, onProgress) {
+  return new Promise((resolve, reject) => {
+    // #ifdef APP-PLUS
+    if (typeof plus === 'undefined' || !plus.downloader) {
+      reject(new Error('当前运行环境不支持热更新'))
+      return
+    }
+
+    const filename = `_doc/update/_grant_wgt_${Date.now()}.wgt`
+    const task = plus.downloader.createDownload(
+      wgtUrl,
+      { filename, timeout: 60000, retry: 2 },
+      (download, status) => {
+        if (status !== 200 || !download || !download.filename) {
+          reject(new Error('热更新包下载失败，请检查网络后重试'))
+          return
+        }
+        plus.runtime.install(
+          download.filename,
+          { force: true },
+          () => {
+            setLocalWgtVersion(wgtVersion)
+            // 资源包安装完成后重启，使新资源生效
+            plus.runtime.restart()
+            resolve(true)
+          },
+          (error) => reject(new Error((error && error.message) || '热更新包安装失败')),
+        )
+      },
+    )
+    task.addEventListener('statechanged', (state) => {
+      if (state.totalSize > 0 && onProgress) {
+        onProgress(Math.min(1, state.downloadedSize / state.totalSize))
+      }
+    })
+    task.start()
+    // #endif
+
+    // #ifndef APP-PLUS
+    reject(new Error('当前环境不支持热更新'))
+    // #endif
+  })
+}
+
+/**
+ * 启动时静默检查热更新：有新 wgt 则下载安装并重启；无更新或失败均不阻塞使用。
+ * @returns {Promise<{updated:boolean, error?:any}>}
+ */
+export async function checkHotUpdate() {
+  // #ifndef APP-PLUS
+  return { updated: false }
+  // #endif
+  // #ifdef APP-PLUS
+  try {
+    const latest = await fetchLatestVersion()
+    if (!hasWgtUpdate(latest)) return { updated: false }
+    await downloadAndInstallWgt(latest.wgtUrl, latest.wgtVersion)
+    return { updated: true }
+  } catch (error) {
+    console.warn('[wgt] 热更新检查失败，已跳过', error)
+    return { updated: false, error }
+  }
+  // #endif
+}
+
+
 /** 语义化版本号比较：a > b 返回 1，相等 0，a < b 返回 -1。 */
 export function compareVersionName(a, b) {
   const parse = (v) =>

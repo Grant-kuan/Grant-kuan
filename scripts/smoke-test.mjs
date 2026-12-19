@@ -297,5 +297,29 @@ assert(
 )
 uni.request = originalRequest
 
+/* ===================== 账单 CSV 导入解析 ===================== */
+const { parseCsvText } = await import('../src/utils/importBillRows.js')
+
+const wxCsv = [
+  '微信账单导出说明',
+  '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,备注',
+  '2026-12-18 12:30,餐饮,张三,午餐,支出,26.50,微信,支付成功,聚餐',
+  '2026-12-19 09:10,转账,红包,红包收入,收入,88.00,微信,已收款,生日红包',
+  '合计,114.50',
+].join('\n')
+const parsed = parseCsvText(wxCsv, { categories: store.categories, accounts: store.accounts })
+assert(parsed.ok, '微信账单 CSV 解析成功')
+assert(parsed.rows.length === 2, `解析到 2 笔明细（实际 ${parsed.rows.length}）`)
+const expenseRow = parsed.rows.find((r) => r.type === 'expense')
+assert(expenseRow && expenseRow.amount === 26.5, '支出金额与类型解析正确')
+assert(/午餐|张三|聚餐/.test(expenseRow.note || ''), '交易对方 / 商品并入备注')
+const incomeRow = parsed.rows.find((r) => r.type === 'income')
+assert(incomeRow && incomeRow.amount === 88, '收入金额解析正确')
+assert(!parsed.rows.some((r) => r.amount === 114.5), '合计 / 说明行未计入明细')
+
+const quotedCsv = '日期,类型,分类,账户,金额(元),备注\n2026-12-20,支出,购物,支付宝,"199.00","苹果,香蕉"'
+const quoted = parseCsvText(quotedCsv, { categories: store.categories, accounts: store.accounts })
+assert(quoted.ok && quoted.rows[0].note.includes('苹果,香蕉'), '引号内逗号字段正确解析')
+
 console.log(`\n冒烟测试结果：${pass} 通过 / ${fail} 失败`)
 process.exit(fail ? 1 : 0)

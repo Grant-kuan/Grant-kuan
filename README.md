@@ -5,7 +5,7 @@ Grant 是一个基于 uni-app、Vue 3 和 Django 的记账与记事应用，支�
 ## 功能
 
 - **首页**：总资产、本月收入/支出/结余、预算进度、最近账单和记事本入口；问候语及颜色随时间段变化。
-- **记账与账单**：记录支出/收入、分类、账户、日期、商品号（条码，可扫码回填）和备注；按月筛选流水，删除支出时同步回滚账户余额；H5 支持按当前选中年月导出账单明细 Excel（含明细流水与收入/支出/结余汇总），并可从 Excel / CSV 导入账单明细、自动匹配归类。
+- **记账与账单**：记录支出/收入、分类、账户、日期、商品号（条码，可扫码回填）和备注；按月筛选流水，删除支出时同步回滚账户余额；H5 支持按当前选中年月导出账单明细 Excel（含明细流水与收入/支出/结余汇总），并可从 Excel / CSV 导入账单明细、自动匹配归类；App 端可选择手机里的微信 / 支付宝账单 CSV 导入。
 - **预算与统计**：按月增加预算（同月金额累加），展示执行进度、预警和历史预算；查看分类汇总及近 6 个月趋势。
 - **分类与账户**：管理收支分类和资金账户；账户支持新增、编辑、删除及余额查看。
 - **记事本**：新增、编辑、删除、置顶、分类、卡片颜色及关键词搜索。
@@ -16,9 +16,11 @@ Grant 是一个基于 uni-app、Vue 3 和 Django 的记账与记事应用，支�
 
 > 前端代码有数据导入/导出等数据层能力；当前「我的」页面不提供全部数据维护操作入口。微信小程序登录通过 `uni.login` 取 code 上报后端，后端调用微信 `jscode2session` 换取 openid 并签发 API Token；H5 手机号密码登录与小程序微信登录两条入口均已打通。
 >
-> 账单 Excel 导入 / 导出仅在 **H5** 浏览器可用：账单页月份旁的「导入 Excel」「导出 Excel」按钮通过条件编译在小程序 / App 端剔除；`xlsx`（SheetJS）依赖由 H5 动态懒加载，不进入小程序 / App 包体。导出内容为当前选中年月的本地快照流水，收入记正数、支出记负数，末尾附收入合计、支出合计与结余，文件名 `账单明细-YYYY-MM.xlsx`。
+> 账单 Excel 导入 / 导出在 **H5** 浏览器可用：账单页月份旁的「导入 Excel」「导出 Excel」按钮通过条件编译在小程序 / App 端剔除；`xlsx`（SheetJS）依赖由 H5 动态懒加载，不进入小程序 / App 包体。导出内容为当前选中年月的本地快照流水，收入记正数、支出记负数，末尾附收入合计、支出合计与结余，文件名 `账单明细-YYYY-MM.xlsx`。
 >
-> 导入兼容与导出相同的表头（日期 / 类型 / 分类 / 账户 / 金额（元）/ 商品号 / 备注），支持 `.xlsx / .xls / .csv`：按分类名、账户名匹配现有分类与账户，匹配不到时支出归入「其他支出」、收入归入「其他收入」，账户缺省取第一个账户；类型缺省时按金额正负判定收支；同日期 + 类型 + 金额 + 分类 + 备注 + 条码视为重复，自动去重，汇总合计行与空金额行会跳过。记一笔时可手填商品号（条码），App / 小程序端也可调用扫码枪回填，H5 仅支持手动输入。
+> **App 端 CSV 导入**：账单页「导入账单」通过 `uni.chooseFile` 选择手机里的 `.csv`（微信 / 支付宝账单导出件），纯手写 CSV 解析、不引入 xlsx；解析与归类规则与 H5 一致。小程序端暂不提供导入入口。
+>
+> 导入兼容与导出相同的表头（日期 / 类型 / 分类 / 账户 / 金额（元）/ 商品号 / 备注），H5 支持 `.xlsx / .xls / .csv`，App 端支持 `.csv`：按分类名、账户名匹配现有分类与账户，匹配不到时支出归入「其他支出」、收入归入「其他收入」，账户缺省取第一个账户；类型缺省时按金额正负判定收支；同日期 + 类型 + 金额 + 分类 + 备注 + 条码视为重复，自动去重，汇总合计行与空金额行会跳过。记一笔时可手填商品号（条码），App / 小程序端也可调用扫码枪回填，H5 仅支持手动输入。
 
 ## 技术栈
 
@@ -202,9 +204,9 @@ npm run build:app
 云打包前置与步骤：
 
 1. 安装 HBuilderX，登录 DCloud 账号；用 HBuilderX 导入本项目根目录。
-2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.1.6`（versionCode 116）。
+2. 在 `src/manifest.json` 顶层填入 DCloud uni `appid`（首次在 HBuilderX 的 manifest 可视化界面重新获取/绑定）。安卓包名已配置为 `com.grant.jizhang`，版本 `1.1.7`（versionCode 117）。
 3. 菜单「发行 → 原生 App-云打包」，平台选 Android；测试包使用 HBuilderX **公用证书**（免自备 keystore，不可用于正式上架）。正式上架再替换为自有证书（`packagename`/`keystore`/`password`/`aliasname`）。
-4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.1.6.apk`。
+4. 打包完成后在 HBuilderX 下载 APK，命名建议 `grant-jizhang-1.1.7.apk`。
 
 APK 上架下载：
 
@@ -214,9 +216,11 @@ APK 上架下载：
 
 ### 应用内版本检测与更新
 
-- 后端 `GET /api/v1/app-version/`（公开）返回当前发布的最新版本：`versionName`、`versionCode`、`apkUrl`、`releaseNotes`、`forceUpdate`；版本值由环境变量 `APP_VERSION_NAME / APP_VERSION_CODE / APP_APK_URL / APP_RELEASE_NOTES / APP_FORCE_UPDATE` 配置，缺省回退当前线上版本。
-- 「我的」页进入时拉取最新版本：App 端按 `versionCode` 比对，发现新版本弹窗下载 APK 并调起安装，**无需卸载旧版**；H5 / 小程序无安装能力，仅展示后端最新版本号。三端展示的版本号以后端返回为准，保持一致。
-- 发版流程：先递增 `src/manifest.json` 的 `versionName`/`versionCode` 并云打包出新 APK，上传 `/opt/Grant/apk/`；再在后端环境变量更新 `APP_VERSION_*` 与 `APP_APK_URL`，App 端下次进入「我的」页即可检测到更新。
+- 后端 `GET /api/v1/app-version/`（公开）返回当前发布的最新版本：`versionName`、`versionCode`、`apkUrl`、`releaseNotes`、`forceUpdate`、`wgtUrl`、`wgtVersion`；版本值由环境变量 `APP_VERSION_NAME / APP_VERSION_CODE / APP_APK_URL / APP_RELEASE_NOTES / APP_FORCE_UPDATE / APP_WGT_URL / APP_WGT_VERSION` 配置，缺省回退当前线上版本。
+- **全量更新（APK）**：「我的」页进入时拉取最新版本，App 端按 `versionCode` 比对，发现新版本弹窗下载 APK 并调起安装，**无需卸载旧版**；原生层、权限、SDK 变更必须走 APK 全量安装。H5 / 小程序无安装能力，仅展示后端最新版本号。三端展示的版本号以后端返回为准，保持一致。
+- **热更新（wgt）**：App 启动时静默检查 `wgtVersion`，有更新的资源包则下载 wgt、`plus.runtime.install` 安装并重启生效，无需重装 APK；wgt 只含 JS/UI 资源，不能更新原生层。`wgtUrl`/`wgtVersion` 留空表示当前没有可下发的热更新包。
+- **强制更新**：`APP_FORCE_UPDATE=1`（接口 `forceUpdate=true`）时，更新弹窗不显示取消按钮、不可遮罩关闭，下载失败的浏览器兜底也不可跳过，强更状态下禁止退出登录，必须完成升级。
+- 发版流程：纯前端（JS/UI）改动可只上传 wgt 包并更新 `APP_WGT_URL / APP_WGT_VERSION`；涉及原生层、权限、SDK 或版本号变更时，先递增 `src/manifest.json` 的 `versionName`/`versionCode` 云打包出新 APK 上传 `/opt/Grant/apk/`，再在后端环境变量更新 `APP_VERSION_*` 与 `APP_APK_URL`，App 端下次进入「我的」页即可检测到更新。
 - 数据同步护栏：初始化（云端快照拉取确认）完成前，本地空 / 半成品快照只写本地、不上云；被动产生的空快照不会覆盖云端已有数据，避免覆盖安装、清缓存后把云端旧数据清空。仅用户主动清空 / 导入时允许同步空结构。
 
 ## 后端与账号

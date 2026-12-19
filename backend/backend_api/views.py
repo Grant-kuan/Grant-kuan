@@ -144,26 +144,34 @@ def app_version(request):
 
     版本号、APK 地址等通过环境变量配置，缺省回退到当前线上版本；发版时同步
     升级这些环境变量即可，无需改库。
+
+    - 全量更新：versionName/versionCode/apkUrl，Android 下载 APK 覆盖安装；
+      原生层、权限、SDK 变更必须走全量 APK。
+    - 热更新（wgt）：wgtUrl/wgtVersion 仅含 JS/UI 资源包，App 端检测到更新的
+      wgtVersion 时下载 wgt 安装并重启，无需重装 APK；wgtVersion 为空表示当前
+      没有可下发的热更新包。
     """
     if request.method != "GET":
         return json_error("请求方法不支持", status=405)
     try:
-        version_code = int(os.environ.get("APP_VERSION_CODE", "116") or 116)
+        version_code = int(os.environ.get("APP_VERSION_CODE", "117") or 117)
     except ValueError:
-        version_code = 116
+        version_code = 117
     force_update = os.environ.get("APP_FORCE_UPDATE", "0").lower() in {"1", "true", "yes"}
     return JsonResponse(
         {
             "versionName": os.environ.get(
-                "APP_VERSION_NAME", "1.1.6"
+                "APP_VERSION_NAME", "1.1.7"
             ).strip(),
             "versionCode": version_code,
             "apkUrl": os.environ.get(
                 "APP_APK_URL",
-                "https://api.zxtselect.com/apk/grant-jizhang-1.1.6.apk",
+                "https://api.zxtselect.com/apk/grant-jizhang-1.1.7.apk",
             ).strip(),
             "releaseNotes": os.environ.get("APP_RELEASE_NOTES", "").strip(),
             "forceUpdate": force_update,
+            "wgtUrl": os.environ.get("APP_WGT_URL", "").strip(),
+            "wgtVersion": os.environ.get("APP_WGT_VERSION", "").strip(),
         }
     )
 

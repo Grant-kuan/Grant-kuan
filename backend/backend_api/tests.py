@@ -49,6 +49,8 @@ class FrontendApiTests(TestCase):
             "APP_APK_URL": "https://example.com/app.apk",
             "APP_RELEASE_NOTES": "修复已知问题",
             "APP_FORCE_UPDATE": "1",
+            "APP_WGT_URL": "https://example.com/app.wgt",
+            "APP_WGT_VERSION": "20261220-01",
         }
         with patch.dict(os.environ, env, clear=False):
             response = self.client.get("/api/v1/app-version/")
@@ -59,15 +61,21 @@ class FrontendApiTests(TestCase):
         self.assertEqual(body["apkUrl"], "https://example.com/app.apk")
         self.assertEqual(body["releaseNotes"], "修复已知问题")
         self.assertTrue(body["forceUpdate"])
+        self.assertEqual(body["wgtUrl"], "https://example.com/app.wgt")
+        self.assertEqual(body["wgtVersion"], "20261220-01")
 
     def test_app_version_defaults_and_method_not_allowed(self):
         response = self.client.get("/api/v1/app-version/")
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body["versionName"], "1.1.6")
-        self.assertEqual(body["versionCode"], 116)
+        self.assertEqual(body["versionName"], "1.1.7")
+        self.assertEqual(body["versionCode"], 117)
         self.assertIn(".apk", body["apkUrl"])
         self.assertFalse(body["forceUpdate"])
+        self.assertIn("wgtUrl", body)
+        self.assertIn("wgtVersion", body)
+        self.assertEqual(body["wgtUrl"], "")
+        self.assertEqual(body["wgtVersion"], "")
         self.assertEqual(self.client.post("/api/v1/app-version/").status_code, 405)
 
     def test_registration_login_and_duplicate_phone(self):

@@ -289,14 +289,22 @@ function promptUpdate() {
   const latest = latestVersion.value
   if (!latest || !updateAvailable.value || installing.value) return
   const notes = latest.releaseNotes || '发现新版本，建议更新后使用。'
+  const force = !!latest.forceUpdate
   uni.showModal({
     title: `发现新版本 v${latest.versionName}`,
-    content: notes,
+    content: force ? `${notes}\n（当前版本必须更新后才能继续使用）` : notes,
     confirmText: '立即更新',
-    cancelText: latest.forceUpdate ? '' : '稍后',
-    showCancel: !latest.forceUpdate,
+    cancelText: force ? '' : '稍后',
+    showCancel: !force,
+    // 强更：点击遮罩 / 返回键关闭弹窗不生效，必须走更新流程
+    maskClose: false,
     success: (res) => {
-      if (res.confirm) startUpdate()
+      if (res.confirm) {
+        startUpdate()
+      } else if (force) {
+        // 强更状态下尝试取消：重新弹出更新框，不允许跳过
+        promptUpdate()
+      }
     },
   })
 }
@@ -341,13 +349,22 @@ async function startUpdate() {
 // App 内下载器失效时的兜底：用系统浏览器打开 APK 链接，走浏览器下载与安装
 function offerBrowserDownload(apkUrl, message) {
   if (!apkUrl || typeof plus === 'undefined' || !plus.runtime) return
+  const latest = latestVersion.value
+  const force = !!latest?.forceUpdate
   uni.showModal({
     title: '应用内下载未能完成',
     content: `${message || '更新包下载失败'}。是否改用手机浏览器下载安装？`,
     confirmText: '浏览器下载',
-    cancelText: '取消',
+    cancelText: force ? '' : '取消',
+    showCancel: !force,
+    maskClose: false,
     success: (res) => {
-      if (res.confirm) plus.runtime.openURL(apkUrl)
+      if (res.confirm) {
+        plus.runtime.openURL(apkUrl)
+      } else if (force) {
+        // 强更：兜底弹窗也不允许跳过，重新提示浏览器下载
+        offerBrowserDownload(apkUrl, message)
+      }
     },
   })
 }
@@ -482,6 +499,11 @@ function goNotes() {
 }
 
 function logout() {
+  // 强更且有新版本时，不允许退出登录跳过更新，必须先完成升级
+  if (latestVersion.value?.forceUpdate && updateAvailable.value) {
+    uni.showToast({ title: '请先更新到最新版本', icon: 'none' })
+    return
+  }
   uni.showModal({
     title: '退出登录',
     content: '退出后可登录其他账号；当前账号数据会保留。',
