@@ -12,7 +12,10 @@ node_modules
 venv/
 .DS_Store
 dist
-unpackage
+unpackage/*
+!unpackage/res/
+unpackage/res/*
+!unpackage/res/icons/
 *.local
 .env
 .env.*
