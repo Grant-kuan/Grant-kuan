@@ -104,9 +104,8 @@ def user_payload(user):
 
 
 def create_api_token(user):
-    # 账号级单会话：签发新令牌前作废该账号其余会话（PC 与 App 不可同时在线），
-    # 旧端下次携带失效令牌请求时返回 401，前端清除登录态并回到登录页。
-    ApiToken.objects.filter(user=user).delete()
+    # 多端共存：同一账号可在 App / PC / 小程序同时在线，签发新令牌不剔除旧令牌；
+    # 旧令牌继续有效，仅在账号被禁用、或该端手动退出（本地清除凭据）后失效。
     return ApiToken.objects.create(user=user).key
 
 

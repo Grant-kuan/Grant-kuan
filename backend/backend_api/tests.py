@@ -95,8 +95,8 @@ class FrontendApiTests(TestCase):
         self.assertEqual(login.status_code, 200)
         self.assertEqual(login.json()["user"]["id"], registration["user"]["id"])
 
-    def test_new_login_revokes_previous_session(self):
-        # 同一账号后登录会踢掉先登录的端（PC/App 不可同时在线）。
+    def test_multiple_devices_can_login_concurrently(self):
+        # 同一账号可在多个端同时在线：先后两次登录签发的令牌都仍有效。
         first = self.register("13800000004")
         second = self.post_json(
             "/api/v1/auth/login",
@@ -113,10 +113,10 @@ class FrontendApiTests(TestCase):
             "/api/v1/finance/sync/",
             **self.auth_headers(second_token),
         )
-        self.assertEqual(first_still_valid.status_code, 401)
+        self.assertEqual(first_still_valid.status_code, 200)
         self.assertEqual(second_still_valid.status_code, 200)
         self.assertEqual(
-            ApiToken.objects.filter(user__phone="13800000004").count(), 1
+            ApiToken.objects.filter(user__phone="13800000004").count(), 2
         )
 
     def test_admin_auth_uses_independent_username_and_frontend_login_uses_phone(self):
