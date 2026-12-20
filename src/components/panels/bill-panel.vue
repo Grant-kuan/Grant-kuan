@@ -330,11 +330,16 @@ function onImportBill() {
     try {
       uni.showLoading({ title: '读取账单…', mask: true })
       const buffer = await file.arrayBuffer()
-      const { parseBillFile } = await import('@/utils/importBill.js')
-      const parsed = parseBillFile(buffer, {
+      const ext = String(file.name || '').split('.').pop().toLowerCase()
+      const context = {
         categories: store.categories,
         accounts: store.accounts,
-      })
+      }
+      // CSV 走纯手写解析（UTF-8/GBK 解码），避免 xlsx 按拉丁字节解码导致中文表头乱码；
+      // 仅 .xlsx/.xls 走 xlsx 解析。
+      const parsed = ext === 'csv'
+        ? (await import('@/utils/importBill.js')).parseCsvBuffer(buffer, context)
+        : (await import('@/utils/importBill.js')).parseBillFile(buffer, context)
       if (!parsed.ok) {
         uni.showToast({ title: parsed.message, icon: 'none' })
         return

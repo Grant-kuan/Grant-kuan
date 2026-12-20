@@ -11,7 +11,40 @@ import * as XLSX from 'xlsx'
 import { parseRows, parseCsvText, csvToArray } from './importBillRows.js'
 
 /**
- * 解析 Excel / CSV 二进制内容为规整账单行（H5，xlsx 懒加载）。
+ * 解码 CSV 字节为文本：优先 UTF-8（严格校验），失败回退 GBK，
+ * 兼容微信/支付宝在中文 Windows 下导出的 ANSI/GBK 编码 CSV。
+ *
+ * @param {ArrayBuffer|Uint8Array} data
+ * @returns {string}
+ */
+function decodeCsvBuffer(data) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch (error) {
+    try {
+      return new TextDecoder('gbk').decode(bytes)
+    } catch (fallback) {
+      return new TextDecoder('utf-8').decode(bytes)
+    }
+  }
+}
+
+/**
+ * 解析 CSV 二进制内容为规整账单行（纯手写解析，不经 xlsx，避免 xlsx 把
+ * UTF-8 CSV 按拉丁字节解码导致中文表头乱码、识别失败）。
+ *
+ * @param {ArrayBuffer|Uint8Array} data 文件内容
+ * @param {Object} context { categories, accounts }
+ * @returns {{ ok: boolean, message: string, rows: Array, skipped: number }}
+ */
+export function parseCsvBuffer(data, context = {}) {
+  const text = decodeCsvBuffer(data)
+  return parseCsvText(text, context)
+}
+
+/**
+ * 解析 Excel(.xlsx/.xls) 二进制内容为规整账单行（H5，xlsx 懒加载）。
  *
  * @param {ArrayBuffer|Uint8Array} data 文件内容
  * @param {Object} context { categories, accounts }

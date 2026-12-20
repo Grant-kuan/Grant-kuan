@@ -13,21 +13,25 @@
 const IMPORT_REQUEST_CODE = 201
 
 /**
- * 读取 content URI 指向的文件为 UTF-8 文本（按行读取拼接，保留换行）。
+ * 读取 content URI 指向的文件为指定编码的文本（按行读取拼接，保留换行）。
  * @param {Object} uri android.net.Uri
+ * @param {string} charset 编码名（UTF-8 / GBK）
  * @returns {Promise<string>}
  */
-function readUriText(uri) {
+function readUriText(uri, charset) {
   return new Promise((resolve, reject) => {
     let reader = null
     let input = null
     try {
       const main = plus.android.runtimeMainActivity()
       const resolver = main.getContentResolver()
+      // 关键：ContentResolver 是原生返回对象，必须再 importClass 代理，
+      // 否则实例方法 openInputStream 不存在（报 openInputStream is not a function）。
+      plus.android.importClass(resolver)
       const InputStreamReader = plus.android.importClass('java.io.InputStreamReader')
       const BufferedReader = plus.android.importClass('java.io.BufferedReader')
       input = resolver.openInputStream(uri)
-      reader = new BufferedReader(new InputStreamReader(input, 'UTF-8'))
+      reader = new BufferedReader(new InputStreamReader(input, charset))
       const lines = []
       let line = reader.readLine()
       while (line !== null) {
@@ -50,6 +54,21 @@ function readUriText(uri) {
       }
     }
   })
+}
+
+/**
+ * 读取文件文本并做编码探测：分别按 UTF-8 与 GBK 解码，取“中文表头关键词命中更多”的一份。
+ * 不依赖替换字符 � 判定——Java UTF-8 容错解码可能把 GBK 字节拼成合法乱码而不出现 �。
+ * 微信/支付宝导出的账单多为 GBK/ANSI，H5 导出的多为 UTF-8。
+ * @param {Object} uri android.net.Uri
+ * @returns {Promise<string>}
+ */
+function readBillText(uri) {
+  const HEAD_KEYWORDS = ['交易时间', '金额', '支出', '收入', '日期', '交易对方', '商品']
+  const score = (text) => HEAD_KEYWORDS.reduce((s, kw) => (text.indexOf(kw) !== -1 ? s + 1 : s), 0)
+  return Promise.all([readUriText(uri, 'UTF-8'), readUriText(uri, 'GBK')]).then(([u8, gbk]) =>
+    score(gbk) > score(u8) ? gbk : u8,
+  )
 }
 
 /**
@@ -80,6 +99,8 @@ export function pickTextFileText() {
         }
         let uri = null
         try {
+          // 回调返回的 Intent 同样需要代理，getData() 才可用
+          if (data) plus.android.importClass(data)
           uri = data.getData()
         } catch (e) {
           uri = null
@@ -88,7 +109,7 @@ export function pickTextFileText() {
           reject(new Error('未获取到所选文件'))
           return
         }
-        readUriText(uri).then(resolve, reject)
+        readBillText(uri).then(resolve, reject)
       }
 
       main.startActivityForResult(intent, IMPORT_REQUEST_CODE)

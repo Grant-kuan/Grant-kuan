@@ -1,7 +1,7 @@
 <template>
   <view class="tabs-page">
     <!-- 统一顶部导航：标题随当前底部 Tab 实时切换 -->
-    <view class="nav-bar">
+    <view class="flow-nav">
       <view class="nav-inner">
         <text class="nav-title">{{ tabTitles[current] }}</text>
       </view>
@@ -28,7 +28,7 @@
     </swiper>
 
     <!-- 统一底部导航 -->
-    <view class="tab-bar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
+    <view class="flow-tabbar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
       <view class="tab-item" :class="{ 'tab-item--active': current === 0 }" @click="switchTo(0)">
         <text class="tab-icon">🏠</text>
         <text class="tab-label" :class="{ 'tab-label--active': current === 0 }">首页</text>
@@ -128,7 +128,7 @@ onPullDownRefresh(async () => {
   box-sizing: border-box;
 }
 
-.nav-bar {
+.flow-nav {
   background-color: #e8f0ff;
   flex: none;
 }
@@ -151,8 +151,9 @@ onPullDownRefresh(async () => {
   min-height: 0;
 }
 
-.tab-bar {
+.flow-tabbar {
   flex: none;
+  width: 100%;
   background-color: #e8f0ff;
   border-top: 1px solid #e8ebf0;
   display: flex;

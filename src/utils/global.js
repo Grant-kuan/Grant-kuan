@@ -23,19 +23,31 @@ function getAppInstance() {
 }
 
 /**
- * 按 key 取宿主全局单例；不存在则用 factory 创建后挂到宿主。
+ * 按 key 取宿主全局单例；不存在则用 factory 创建后挂载。
+ *
+ * 以 globalThis 兜底桶为主桶，App 宿主 globalData 作为镜像：
+ *  - 任一桶已存在实例就复用，避免 getApp 就绪前后分支不同、在两个桶各建一份
+ *    （H5 容器化后曾出现面板拿到空副本、种子账户/分类读不到）；
+ *  - 新建实例同时写入两桶，App 端 vue 包 / nvue 包经 globalData 仍能共享。
  * @param {string} key 全局键名
  * @param {() => any} factory 实例工厂（仅首次调用）
  * @returns {any} 全局唯一实例
  */
 export function getGlobal(key, factory) {
+  const bucket = (globalThis.__grantGlobal = globalThis.__grantGlobal || {})
+  if (bucket[key]) return bucket[key]
+
   const app = getAppInstance()
   if (app) {
     if (!app.globalData) app.globalData = {}
-    if (!app.globalData[key]) app.globalData[key] = factory()
-    return app.globalData[key]
+    if (app.globalData[key]) {
+      bucket[key] = app.globalData[key]
+      return bucket[key]
+    }
   }
-  const bucket = (globalThis.__grantGlobal = globalThis.__grantGlobal || {})
-  if (!bucket[key]) bucket[key] = factory()
-  return bucket[key]
+
+  const instance = factory()
+  bucket[key] = instance
+  if (app) app.globalData[key] = instance
+  return instance
 }
