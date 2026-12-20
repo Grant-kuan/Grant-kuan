@@ -1,0 +1,676 @@
+<template>
+  <view
+    class="stats-page"
+    :style="{ paddingBottom: 120 + safeAreaBottom + 'px' }"
+    @touchstart="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+    @swipe="onSwipe"
+  >
+    <!-- 导航占位 + 固定导航 -->
+    <view class="nav-placeholder" :style="{ height: navBarTotalHeight + 'px' }"></view>
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <text class="nav-title">统计</text>
+      </view>
+    </view>
+
+    <view class="stats-body">
+      <!-- 月度总览 -->
+      <view class="overview-card">
+        <view class="overview-head">
+          <picker mode="date" fields="month" :value="pickerMonth" @change="changeMonth">
+            <view class="month-picker">
+              <text class="month-picker__text">{{ monthText }}</text>
+              <text class="month-picker__arrow">▾</text>
+            </view>
+          </picker>
+          <view class="month-now" @click="backThisMonth">
+            <text class="month-now__text">本月</text>
+          </view>
+        </view>
+
+        <view class="overview-main">
+          <view class="overview-block">
+            <text class="overview-block__label">本月支出</text>
+            <text class="overview-block__value overview-block__value--expense">¥{{ money(expense) }}</text>
+          </view>
+          <view class="overview-block overview-block--right">
+            <text class="overview-block__label">本月收入</text>
+            <text class="overview-block__value overview-block__value--income">¥{{ money(income) }}</text>
+          </view>
+        </view>
+
+        <view class="overview-balance">
+          <text class="overview-balance__label">本月结余</text>
+          <text class="overview-balance__value">¥{{ money(balance) }}</text>
+        </view>
+      </view>
+
+      <!-- 分类占比 -->
+      <view class="panel">
+        <view class="panel-head">
+          <text class="panel-title">分类占比</text>
+          <view class="seg">
+            <view :class="['seg-item', { 'is-active': catType === 'expense' }]" @click="catType = 'expense'">
+              <text :class="['seg-item__text', { 'is-active': catType === 'expense' }]">支出</text>
+            </view>
+            <view :class="['seg-item', { 'is-active': catType === 'income' }]" @click="catType = 'income'">
+              <text :class="['seg-item__text', { 'is-active': catType === 'income' }]">收入</text>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="breakdown.list.length" class="cat-list">
+          <view v-for="item in breakdown.list" :key="item.categoryId || item.name" class="cat-row">
+            <view :class="['cat-icon', catType]">
+              <text class="cat-icon__text">{{ item.icon }}</text>
+            </view>
+            <view class="cat-main">
+              <view class="cat-line">
+                <text class="cat-name">{{ item.name }}</text>
+                <text class="cat-amount">¥{{ money(item.amount) }}</text>
+              </view>
+              <view class="cat-track">
+                <view :class="['cat-bar', catType]" :style="{ width: barWidth(item.percent) }"></view>
+              </view>
+            </view>
+            <text class="cat-percent">{{ item.percent }}%</text>
+          </view>
+        </view>
+        <view v-else class="panel-empty">
+          <text class="panel-empty__icon">📊</text>
+          <text class="panel-empty__text">该月暂无{{ catType === 'expense' ? '支出' : '收入' }}账目</text>
+        </view>
+      </view>
+
+      <!-- 近 6 月趋势 -->
+      <view class="panel">
+        <view class="panel-head">
+          <text class="panel-title">近 6 个月收支趋势</text>
+        </view>
+
+        <view class="trend-chart">
+          <view
+            v-for="monthItem in trend"
+            :key="monthItem.month"
+            class="trend-col"
+            @click="selectMonth(monthItem.month)"
+          >
+            <view class="trend-bars">
+              <view class="trend-bar trend-bar--income" :style="{ height: barHeight(monthItem.income) }"></view>
+              <view class="trend-bar trend-bar--expense" :style="{ height: barHeight(monthItem.expense) }"></view>
+            </view>
+            <text :class="['trend-label', { 'is-active': monthItem.month === store.selectedMonth }]">
+              {{ monthItem.label }}
+            </text>
+          </view>
+        </view>
+
+        <view class="trend-legend">
+          <view class="legend-item">
+            <view class="legend-dot legend-dot--income"></view>
+            <text class="legend-item__text">收入</text>
+          </view>
+          <view class="legend-item">
+            <view class="legend-dot legend-dot--expense"></view>
+            <text class="legend-item__text">支出</text>
+          </view>
+          <text class="trend-tip">点击柱体可切换月份</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部导航（nvue 自包含精简版） -->
+    <view class="tab-bar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
+      <view class="tab-item" @click="go('/pages/index/index')">
+        <text class="tab-icon">🏠</text>
+        <text class="tab-label">首页</text>
+      </view>
+      <view class="tab-item" @click="go('/pages/bill/bill')">
+        <text class="tab-icon">📒</text>
+        <text class="tab-label">账单</text>
+      </view>
+      <view class="tab-add" @click="goAdd">
+        <view class="tab-add__btn">
+          <text class="tab-add__icon">+</text>
+        </view>
+      </view>
+      <view class="tab-item" @click="go('/pages/stats/stats')">
+        <text class="tab-icon tab-icon--active">📊</text>
+        <text class="tab-label tab-label--active">统计</text>
+      </view>
+      <view class="tab-item" @click="go('/pages/profile/profile')">
+        <text class="tab-icon">👤</text>
+        <text class="tab-label">我的</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
+import {
+  store,
+  monthIncome,
+  monthExpense,
+  monthBalance,
+  categoryBreakdown,
+  monthlyTrend,
+  selectMonth,
+  refreshFromCloud,
+} from '@/utils/store.js'
+import { money, monthLabel, currentMonth } from '@/utils/format.js'
+import {
+  safeAreaBottom,
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+} from '@/utils/system.js'
+import { useSwipeTabs } from '@/utils/swipeTabs.js'
+
+const { onTouchStart, onTouchMove, onTouchEnd, onSwipe } = useSwipeTabs('stats')
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
+
+const catType = ref('expense')
+
+const monthText = computed(() => monthLabel(store.selectedMonth))
+const pickerMonth = computed(() => `${store.selectedMonth}-01`)
+
+const income = computed(() => monthIncome(store.selectedMonth))
+const expense = computed(() => monthExpense(store.selectedMonth))
+const balance = computed(() => monthBalance(store.selectedMonth))
+
+const breakdown = computed(() => categoryBreakdown(store.selectedMonth, catType.value))
+const trend = computed(() => monthlyTrend(6))
+
+const trendMax = computed(() =>
+  Math.max(
+    1,
+    ...trend.value.flatMap((item) => [item.income, item.expense]),
+  ),
+)
+
+function barHeight(value) {
+  if (!value) return '4rpx'
+  return `${Math.max(4, Math.round((value / trendMax.value) * 200))}rpx`
+}
+
+function barWidth(percent) {
+  return `${Math.max(4, Math.round((Number(percent) || 0) * 5.6))}rpx`
+}
+
+function changeMonth(event) {
+  selectMonth(event.detail.value.slice(0, 7))
+}
+
+function backThisMonth() {
+  selectMonth(currentMonth())
+}
+
+function go(url) {
+  uni.reLaunch({ url })
+}
+
+function goAdd() {
+  uni.navigateTo({ url: '/pages/add/add' })
+}
+</script>
+
+<style scoped>
+.stats-page {
+  flex: 1;
+  background-color: #f5f6f8;
+}
+
+/* ===== 导航 ===== */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.stats-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-bottom: 40rpx;
+}
+
+/* ===== 总览卡 ===== */
+.overview-card {
+  margin-top: 20rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 30rpx;
+  padding-bottom: 26rpx;
+  border-radius: 32rpx;
+  background-color: #4b79ff;
+}
+
+.overview-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-picker {
+  flex-direction: row;
+  align-items: center;
+}
+
+.month-picker__text {
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.month-picker__arrow {
+  margin-left: 10rpx;
+  color: #ffffff;
+  font-size: 28rpx;
+}
+
+.month-now {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  border-radius: 999rpx;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.month-now__text {
+  color: #ffffff;
+  font-size: 23rpx;
+}
+
+.overview-main {
+  margin-top: 26rpx;
+  flex-direction: row;
+}
+
+.overview-block {
+  flex: 1;
+  margin-right: 16rpx;
+  padding-left: 18rpx;
+  padding-right: 18rpx;
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
+  border-radius: 22rpx;
+  background-color: rgba(255, 255, 255, 0.18);
+  flex-direction: column;
+}
+
+.overview-block--right {
+  align-items: flex-end;
+}
+
+.overview-block__label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 22rpx;
+}
+
+.overview-block__value {
+  margin-top: 10rpx;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+
+.overview-block__value--expense {
+  color: #ffffff;
+}
+
+.overview-block__value--income {
+  color: #d9ffe9;
+}
+
+.overview-balance {
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: rgba(255, 255, 255, 0.22);
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.overview-balance__label {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 24rpx;
+}
+
+.overview-balance__value {
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+/* ===== 面板 ===== */
+.panel {
+  margin-top: 24rpx;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.panel-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.panel-title {
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.seg {
+  flex-direction: row;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background-color: #eef1f6;
+}
+
+.seg-item {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  border-radius: 999rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.seg-item.is-active {
+  background-color: #ffffff;
+}
+
+.seg-item__text {
+  color: #7d8796;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.seg-item__text.is-active {
+  color: #4b79ff;
+}
+
+/* ===== 分类占比 ===== */
+.cat-list {
+  flex-direction: column;
+}
+
+.cat-row {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.cat-icon {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-icon.expense {
+  background-color: #fff1e9;
+}
+
+.cat-icon.income {
+  background-color: #e8f7ef;
+}
+
+.cat-icon__text {
+  font-size: 38rpx;
+}
+
+.cat-main {
+  flex: 1;
+  margin-left: 18rpx;
+  margin-right: 18rpx;
+  flex-direction: column;
+}
+
+.cat-line {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cat-name {
+  color: #29394f;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.cat-amount {
+  color: #1d2b40;
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.cat-track {
+  margin-top: 12rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  background-color: #f0f2f6;
+}
+
+.cat-bar {
+  height: 14rpx;
+  border-radius: 999rpx;
+}
+
+.cat-bar.expense {
+  background-color: #f07850;
+}
+
+.cat-bar.income {
+  background-color: #26a16d;
+}
+
+.cat-percent {
+  width: 72rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+  font-weight: 600;
+  text-align: right;
+}
+
+.panel-empty {
+  padding-top: 50rpx;
+  padding-bottom: 50rpx;
+  flex-direction: column;
+  align-items: center;
+}
+
+.panel-empty__icon {
+  font-size: 64rpx;
+}
+
+.panel-empty__text {
+  margin-top: 16rpx;
+  color: #98a1af;
+  font-size: 25rpx;
+}
+
+/* ===== 趋势柱状图 ===== */
+.trend-chart {
+  height: 300rpx;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 6rpx;
+  padding-right: 6rpx;
+}
+
+.trend-col {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.trend-bars {
+  height: 240rpx;
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.trend-bar {
+  width: 20rpx;
+  border-top-left-radius: 8rpx;
+  border-top-right-radius: 8rpx;
+  margin-right: 8rpx;
+}
+
+.trend-bar--income {
+  background-color: #26a16d;
+}
+
+.trend-bar--expense {
+  background-color: #f07850;
+}
+
+.trend-label {
+  margin-top: 12rpx;
+  color: #98a1af;
+  font-size: 22rpx;
+}
+
+.trend-label.is-active {
+  color: #4b79ff;
+  font-weight: 700;
+}
+
+.trend-legend {
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #f0f2f6;
+  flex-direction: row;
+  align-items: center;
+}
+
+.legend-item {
+  flex-direction: row;
+  align-items: center;
+  margin-right: 28rpx;
+}
+
+.legend-dot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 6rpx;
+  margin-right: 10rpx;
+}
+
+.legend-dot--income {
+  background-color: #26a16d;
+}
+
+.legend-dot--expense {
+  background-color: #f07850;
+}
+
+.legend-item__text {
+  color: #5b6678;
+  font-size: 23rpx;
+}
+
+.trend-tip {
+  flex: 1;
+  color: #b6bdc9;
+  font-size: 21rpx;
+  text-align: right;
+}
+
+/* ===== 底部导航 ===== */
+.tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #e8f0ff;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #e8ebf0;
+  flex-direction: row;
+  align-items: center;
+}
+
+.tab-item {
+  flex: 1;
+  height: 104rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-icon {
+  font-size: 40rpx;
+}
+
+.tab-label {
+  margin-top: 4rpx;
+  color: #98a1af;
+  font-size: 21rpx;
+}
+
+.tab-label--active {
+  color: #4b79ff;
+  font-weight: 600;
+}
+
+.tab-add {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-add__btn {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 48rpx;
+  background-color: #4b79ff;
+  border-width: 6rpx;
+  border-style: solid;
+  border-color: #ffffff;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-add__icon {
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 300;
+}
+</style>

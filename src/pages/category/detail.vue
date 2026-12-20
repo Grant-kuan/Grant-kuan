@@ -29,7 +29,7 @@
 
       <!-- 明细列表 -->
       <view v-if="records.length" class="record-card">
-        <view v-for="record in records" :key="record.id" class="record-row">
+        <view v-for="record in records" :key="record.id" class="record-row" @click="onRecordTap(record)">
           <view class="record-main">
             <text class="record-date">{{ dateLabelWithWeek(record.date) }}</text>
             <text v-if="record.note" class="record-note">{{ record.note }}</text>
@@ -50,6 +50,57 @@
         @action="goAdd"
       />
     </view>
+
+    <!-- 记录详情弹窗 -->
+    <view v-if="detailRecord" class="detail-mask" @click.self="closeDetail">
+      <view class="detail-modal">
+        <view class="detail-modal__head">
+          <text class="detail-modal__type">{{ detailRecord.type === 'income' ? '收入' : '支出' }}</text>
+          <text :class="['detail-modal__amount', detailRecord.type]">
+            {{ detailRecord.type === 'income' ? '+' : '-' }}¥{{ money(detailRecord.amount) }}
+          </text>
+        </view>
+
+        <view class="detail-rows">
+          <view class="detail-row">
+            <text class="detail-row__label">分类</text>
+            <view class="detail-row__value">
+              <text class="detail-row__icon">{{ detailRecord.categoryIcon }}</text>
+              <text class="detail-row__text">{{ detailRecord.categoryName }}</text>
+            </view>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">账户</text>
+            <text class="detail-row__text">{{ detailRecord.accountName }}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">日期</text>
+            <text class="detail-row__text">{{ dateLabelWithWeek(detailRecord.date) }}</text>
+          </view>
+          <view v-if="detailRecord.barcode" class="detail-row">
+            <text class="detail-row__label">商品单号</text>
+            <text class="detail-row__text">{{ detailRecord.barcode }}</text>
+          </view>
+          <view v-if="detailRecord.note" class="detail-row">
+            <text class="detail-row__label">备注</text>
+            <text class="detail-row__text">{{ detailRecord.note }}</text>
+          </view>
+          <view v-if="detailRecord.createdAt" class="detail-row">
+            <text class="detail-row__label">记录时间</text>
+            <text class="detail-row__text">{{ noteTime(detailRecord.createdAt) }}</text>
+          </view>
+        </view>
+
+        <view class="detail-modal__actions">
+          <view class="detail-modal__btn detail-modal__btn--ghost" @click="closeDetail">
+            <text>关闭</text>
+          </view>
+          <view class="detail-modal__btn detail-modal__btn--danger" @click="onDeleteRecord">
+            <text>删除</text>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -61,11 +112,13 @@ import {
   getCategory,
   recordsOfMonth,
   selectMonth,
+  deleteRecord,
 } from '@/utils/store.js'
-import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
+import { money, monthLabel, dateLabelWithWeek, currentMonth, noteTime } from '@/utils/format.js'
 
 const categoryId = ref('')
 const name = ref('')
+const detailRecord = ref(null)
 
 onLoad((options) => {
   categoryId.value = options?.id || ''
@@ -98,6 +151,31 @@ function backThisMonth() {
 
 function goAdd() {
   uni.navigateTo({ url: '/pages/add/add' })
+}
+
+function onRecordTap(record) {
+  detailRecord.value = record
+}
+
+function closeDetail() {
+  detailRecord.value = null
+}
+
+function onDeleteRecord() {
+  const record = detailRecord.value
+  if (!record) return
+  uni.showModal({
+    title: '删除确认',
+    content: `确定删除「${record.categoryName} ¥${money(record.amount)}」吗？删除后账户余额会同步回滚。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (modal) => {
+      if (!modal.confirm) return
+      const result = deleteRecord(record.id)
+      detailRecord.value = null
+      uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+    },
+  })
 }
 </script>
 

@@ -48,8 +48,21 @@ export function setAuthExpiredHandler(handler) {
 }
 
 export function getToken(userId) {
-  if (!userId || String(userId) !== memoryTokenUserId) return ''
-  return memoryToken
+  if (!userId) return ''
+  if (String(userId) === memoryTokenUserId) return memoryToken
+  // 内存令牌缺失时（如 nvue 包副本尚未执行 restoreToken）回读本地存储兜底，
+  // 保证跨包请求仍能带 Token。
+  try {
+    const saved = uni.getStorageSync(tokenKey(userId))
+    if (saved) {
+      memoryToken = String(saved)
+      memoryTokenUserId = String(userId)
+      return memoryToken
+    }
+  } catch (error) {
+    // 存储不可用时回退为空令牌
+  }
+  return ''
 }
 
 export function setToken(token, userId) {
@@ -146,8 +159,8 @@ export function fetchSnapshot(userId) {
 }
 
 /** 手机号账号注册。 */
-export function registerAccountApi(phone, password) {
-  return apiRequest('/auth/register/', { method: 'POST', data: { phone, password } })
+export function registerAccountApi(phone, password, nickname = '') {
+  return apiRequest('/auth/register/', { method: 'POST', data: { phone, password, nickname } })
 }
 
 /** 手机号账号登录。 */

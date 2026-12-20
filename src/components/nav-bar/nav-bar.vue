@@ -33,6 +33,7 @@ import {
   navBarTotalHeight,
   menuRightSpace,
 } from '@/utils/system.js'
+import { homeUrl } from '@/utils/route.js'
 
 const props = defineProps({
   title: { type: String, default: '' },
@@ -50,7 +51,7 @@ function onBack() {
   if (pages.length > 1) {
     uni.navigateBack({ delta: 1 })
   } else {
-    uni.reLaunch({ url: '/pages/index/index' })
+    uni.reLaunch({ url: homeUrl() })
   }
 }
 </script>

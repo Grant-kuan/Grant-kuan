@@ -1,0 +1,590 @@
+<template>
+  <view class="detail-page">
+    <!-- 导航占位 + 固定导航（nvue 自包含精简版，带返回） -->
+    <view class="nav-placeholder" :style="{ height: navBarTotalHeight + 'px' }"></view>
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <view class="nav-side nav-left" @click="onBack">
+          <text v-if="showBack" class="nav-back">‹</text>
+        </view>
+        <view class="nav-title-wrap">
+          <text class="nav-title">分类明细</text>
+        </view>
+        <view class="nav-side nav-right"></view>
+      </view>
+    </view>
+
+    <view class="detail-body">
+      <!-- 分类汇总卡 -->
+      <view class="hero-card">
+        <view class="hero-icon">
+          <text class="hero-icon__text">{{ category ? category.icon : '📦' }}</text>
+        </view>
+        <view class="hero-info">
+          <text class="hero-name">{{ category ? category.name : (name || '分类') }}</text>
+          <text class="hero-meta">{{ monthText }} · 共 {{ records.length }} 笔</text>
+        </view>
+        <view class="hero-amount">
+          <text class="hero-amount__label">{{ categoryType === 'income' ? '收入' : '支出' }}</text>
+          <text :class="['hero-amount__value', categoryType]">¥{{ money(total) }}</text>
+        </view>
+      </view>
+
+      <!-- 月份切换 -->
+      <view class="month-bar">
+        <picker mode="date" fields="month" :value="pickerMonth" @change="changeMonth">
+          <view class="month-picker">
+            <text class="month-picker__text">{{ monthText }}</text>
+            <text class="month-picker__arrow">▾</text>
+          </view>
+        </picker>
+        <view class="month-now" @click="backThisMonth">
+          <text class="month-now__text">本月</text>
+        </view>
+      </view>
+
+      <!-- 明细列表 -->
+      <view v-if="records.length" class="record-card">
+        <view v-for="record in records" :key="record.id" class="record-row" @click="onRecordTap(record)">
+          <view class="record-main">
+            <text class="record-date">{{ dateLabelWithWeek(record.date) }}</text>
+            <text v-if="record.note" class="record-note" lines="1">{{ record.note }}</text>
+            <text class="record-account">{{ record.accountName }}</text>
+          </view>
+          <text :class="['record-amount', record.type]">
+            {{ record.type === 'income' ? '+' : '-' }}¥{{ money(record.amount) }}
+          </text>
+        </view>
+      </view>
+
+      <!-- 空态 -->
+      <view v-else class="empty">
+        <text class="empty__icon">🗂️</text>
+        <text class="empty__title">该分类本月暂无记录</text>
+        <text class="empty__desc">换个月份看看，或去记一笔</text>
+        <view class="empty__btn" @click="goAdd">
+          <text class="empty__btn-text">去记账</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 记录详情弹窗 -->
+    <view v-if="detailRecord" class="detail-mask" @click="closeDetail">
+      <view class="detail-modal" @click.stop>
+        <view class="detail-modal__head">
+          <text class="detail-modal__type">{{ detailRecord.type === 'income' ? '收入' : '支出' }}</text>
+          <text :class="['detail-modal__amount', detailRecord.type]">
+            {{ detailRecord.type === 'income' ? '+' : '-' }}¥{{ money(detailRecord.amount) }}
+          </text>
+        </view>
+
+        <view class="detail-rows">
+          <view class="detail-row">
+            <text class="detail-row__label">分类</text>
+            <view class="detail-row__value">
+              <text class="detail-row__icon">{{ detailRecord.categoryIcon }}</text>
+              <text class="detail-row__text">{{ detailRecord.categoryName }}</text>
+            </view>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">账户</text>
+            <text class="detail-row__text">{{ detailRecord.accountName }}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">日期</text>
+            <text class="detail-row__text">{{ dateLabelWithWeek(detailRecord.date) }}</text>
+          </view>
+          <view v-if="detailRecord.barcode" class="detail-row">
+            <text class="detail-row__label">商品单号</text>
+            <text class="detail-row__text">{{ detailRecord.barcode }}</text>
+          </view>
+          <view v-if="detailRecord.note" class="detail-row">
+            <text class="detail-row__label">备注</text>
+            <text class="detail-row__text">{{ detailRecord.note }}</text>
+          </view>
+          <view v-if="detailRecord.createdAt" class="detail-row">
+            <text class="detail-row__label">记录时间</text>
+            <text class="detail-row__text">{{ noteTime(detailRecord.createdAt) }}</text>
+          </view>
+        </view>
+
+        <view class="detail-modal__actions">
+          <view class="detail-modal__btn detail-modal__btn--ghost" @click="closeDetail">
+            <text class="detail-modal__btn-text">关闭</text>
+          </view>
+          <view class="detail-modal__btn detail-modal__btn--danger" @click="onDeleteRecord">
+            <text class="detail-modal__btn-text">删除</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import {
+  store,
+  getCategory,
+  recordsOfMonth,
+  selectMonth,
+  deleteRecord,
+} from '@/utils/store.js'
+import { money, monthLabel, dateLabelWithWeek, currentMonth, noteTime } from '@/utils/format.js'
+import { homeUrl } from '@/utils/route.js'
+import {
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+} from '@/utils/system.js'
+
+const showBack = true
+
+const categoryId = ref('')
+const name = ref('')
+const detailRecord = ref(null)
+
+onLoad((options) => {
+  categoryId.value = options?.id || ''
+  name.value = options?.name ? decodeURIComponent(options.name) : ''
+})
+
+const category = computed(() => getCategory(categoryId.value))
+const categoryType = computed(() => category.value?.type || 'expense')
+
+const monthText = computed(() => monthLabel(store.selectedMonth))
+const pickerMonth = computed(() => `${store.selectedMonth}-01`)
+
+const records = computed(() =>
+  recordsOfMonth(store.selectedMonth)
+    .filter((record) => record.categoryId === categoryId.value || record.categoryName === name.value)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+)
+
+const total = computed(() =>
+  records.value.reduce((sum, record) => sum + Number(record.amount || 0), 0),
+)
+
+function changeMonth(event) {
+  selectMonth(event.detail.value.slice(0, 7))
+}
+
+function backThisMonth() {
+  selectMonth(currentMonth())
+}
+
+function goAdd() {
+  uni.navigateTo({ url: '/pages/add/add' })
+}
+
+function onRecordTap(record) {
+  detailRecord.value = record
+}
+
+function closeDetail() {
+  detailRecord.value = null
+}
+
+function onDeleteRecord() {
+  const record = detailRecord.value
+  if (!record) return
+  uni.showModal({
+    title: '删除确认',
+    content: `确定删除「${record.categoryName} ¥${money(record.amount)}」吗？删除后账户余额会同步回滚。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (modal) => {
+      if (!modal.confirm) return
+      const result = deleteRecord(record.id)
+      detailRecord.value = null
+      uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+    },
+  })
+}
+
+function onBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) {
+    uni.navigateBack({ delta: 1 })
+  } else {
+    uni.reLaunch({ url: homeUrl() })
+  }
+}
+</script>
+
+<style scoped>
+.detail-page {
+  flex-direction: column;
+  background-color: #f5f6f8;
+}
+
+/* ===== 导航 ===== */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+}
+
+.nav-side {
+  width: 120rpx;
+  align-items: center;
+}
+
+.nav-left {
+  padding-left: 24rpx;
+  align-items: flex-start;
+}
+
+.nav-right {
+  padding-right: 24rpx;
+}
+
+.nav-back {
+  color: #1d2b40;
+  font-size: 44rpx;
+}
+
+.nav-title-wrap {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.detail-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-bottom: 60rpx;
+}
+
+/* ===== 汇总卡 ===== */
+.hero-card {
+  margin-top: 20rpx;
+  padding: 32rpx 28rpx;
+  border-radius: 32rpx;
+  background-color: #4b79ff;
+  flex-direction: row;
+  align-items: center;
+}
+
+.hero-icon {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 28rpx;
+  background-color: #6d94ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-icon__text {
+  font-size: 52rpx;
+}
+
+.hero-info {
+  flex: 1;
+  margin-left: 22rpx;
+  flex-direction: column;
+}
+
+.hero-name {
+  color: #ffffff;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.hero-meta {
+  margin-top: 8rpx;
+  color: #dbe7ff;
+  font-size: 23rpx;
+}
+
+.hero-amount {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.hero-amount__label {
+  color: #dbe7ff;
+  font-size: 22rpx;
+}
+
+.hero-amount__value {
+  margin-top: 6rpx;
+  color: #ffffff;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+
+.hero-amount__value.income {
+  color: #d9ffe9;
+}
+
+/* ===== 月份切换 ===== */
+.month-bar {
+  margin-top: 24rpx;
+  margin-bottom: 18rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-picker {
+  flex-direction: row;
+  align-items: center;
+}
+
+.month-picker__text {
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.month-picker__arrow {
+  margin-left: 10rpx;
+  color: #98a1af;
+  font-size: 26rpx;
+}
+
+.month-now {
+  padding: 8rpx 24rpx;
+  border-radius: 8px;
+  background-color: #ffffff;
+}
+
+.month-now__text {
+  color: #4b79ff;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+/* ===== 明细列表 ===== */
+.record-card {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.record-row {
+  padding-top: 26rpx;
+  padding-bottom: 26rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #edf0f4;
+}
+
+.record-main {
+  flex: 1;
+  flex-direction: column;
+}
+
+.record-date {
+  color: #29394f;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.record-note {
+  margin-top: 6rpx;
+  color: #5b6678;
+  font-size: 24rpx;
+}
+
+.record-account {
+  margin-top: 6rpx;
+  color: #a0a8b5;
+  font-size: 22rpx;
+}
+
+.record-amount {
+  margin-left: 16rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.record-amount.expense {
+  color: #3d4c61;
+}
+
+.record-amount.income {
+  color: #26a16d;
+}
+
+/* ===== 空态 ===== */
+.empty {
+  margin-top: 120rpx;
+  align-items: center;
+}
+
+.empty__icon {
+  font-size: 88rpx;
+  margin-bottom: 24rpx;
+}
+
+.empty__title {
+  color: #5b6678;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.empty__desc {
+  margin-top: 12rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+}
+
+.empty__btn {
+  margin-top: 32rpx;
+  padding: 0 56rpx;
+  height: 80rpx;
+  border-radius: 8px;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty__btn-text {
+  color: #ffffff;
+  font-size: 28rpx;
+}
+
+/* ===== 记录详情弹窗 ===== */
+.detail-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(20, 29, 45, 0.45);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-modal {
+  width: 620rpx;
+  background-color: #ffffff;
+  border-radius: 30rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 36rpx;
+  padding-bottom: 36rpx;
+}
+
+.detail-modal__head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 24rpx;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #edf0f4;
+}
+
+.detail-modal__type {
+  color: #5b6678;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.detail-modal__amount {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.detail-modal__amount.expense {
+  color: #3d4c61;
+}
+
+.detail-modal__amount.income {
+  color: #26a16d;
+}
+
+.detail-rows {
+  flex-direction: column;
+  margin-top: 12rpx;
+}
+
+.detail-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 22rpx;
+  padding-bottom: 22rpx;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f2f4f7;
+}
+
+.detail-row__label {
+  color: #98a1af;
+  font-size: 25rpx;
+}
+
+.detail-row__value {
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-row__icon {
+  font-size: 28rpx;
+  margin-right: 10rpx;
+}
+
+.detail-row__text {
+  color: #1d2b40;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.detail-modal__actions {
+  flex-direction: row;
+  margin-top: 32rpx;
+}
+
+.detail-modal__btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 16rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-modal__btn--ghost {
+  background-color: #f1f3f7;
+  margin-right: 18rpx;
+}
+
+.detail-modal__btn--danger {
+  background-color: #f5483b;
+}
+
+.detail-modal__btn-text {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.detail-modal__btn--ghost .detail-modal__btn-text {
+  color: #5b6678;
+}
+
+.detail-modal__btn--danger .detail-modal__btn-text {
+  color: #ffffff;
+}
+</style>

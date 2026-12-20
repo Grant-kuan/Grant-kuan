@@ -13,13 +13,12 @@ try {
 export const statusBarHeight = systemInfo.statusBarHeight || 20
 export const windowWidth = systemInfo.windowWidth || 375
 export const windowHeight = systemInfo.windowHeight || 667
-export const platform = systemInfo.platform || ''
+const platform = systemInfo.platform || ''
 
 export const safeAreaBottom = (() => {
   const insets = systemInfo.safeAreaInsets
   if (insets && typeof insets.bottom === 'number') return insets.bottom
-  // 兜底：iPhone 全面屏约 34px
-  return platform === 'ios' ? 0 : 0
+  return 0
 })()
 
 // 微信小程序右上角胶囊按钮位置（非微信端为 null）
@@ -32,8 +31,6 @@ try {
 } catch (error) {
   menuButton = null
 }
-
-export { menuButton }
 
 /**
  * 自定义导航栏内容区高度（与微信胶囊垂直居中对齐）。

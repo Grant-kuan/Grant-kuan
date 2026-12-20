@@ -17,6 +17,16 @@
       }
     },
     {
+      "path": "pages/tabs/tabs",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "记账本",
+        "backgroundColor": "#f5f6f8",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationStyle": "custom",

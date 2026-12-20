@@ -96,6 +96,7 @@ def user_payload(user):
     return {
         "id": user.id,
         "phone": user.phone or "",
+        "nickname": getattr(user, "nickname", "") or "",
         "openid": getattr(user, "openid", "") or "",
         "authType": "wechat" if getattr(user, "openid", None) else "password",
         "createdAt": user.created_at.isoformat(),
@@ -193,6 +194,7 @@ def register(request):
     body = parse_body(request)
     phone = str(body.get("phone") or "").strip()
     password = str(body.get("password") or "")
+    nickname = str(body.get("nickname") or "").strip()[:32]
     if not PHONE_PATTERN.fullmatch(phone):
         return json_error("请输入正确的手机号")
     if len(password) < 4:
@@ -205,6 +207,7 @@ def register(request):
             username=phone,
             phone=phone,
             password=password,
+            nickname=nickname,
         )
         token = create_api_token(user)
         sync_frontend_user(user)

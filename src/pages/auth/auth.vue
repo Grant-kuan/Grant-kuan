@@ -38,6 +38,18 @@
           />
         </view>
 
+        <view v-if="mode === 'register'" class="auth-field">
+          <text class="auth-prefix">昵称：</text>
+          <input
+            v-model="nickname"
+            class="auth-input"
+            name="grant-nickname"
+            maxlength="12"
+            placeholder="请输入昵称"
+            placeholder-class="auth-placeholder"
+          />
+        </view>
+
         <view class="auth-field">
           <text class="auth-prefix">密码：</text>
           <input
@@ -98,11 +110,13 @@ import {
   autoWechatAuth,
   applyBackendSession,
 } from '@/utils/auth.js'
-import { initStore } from '@/utils/store.js'
+import { initStore, setProfile } from '@/utils/store.js'
+import { homeUrl } from '@/utils/route.js'
 import { parseQueryString } from '@/utils/system.js'
 
 const mode = ref('login')
 const phone = ref('')
+const nickname = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const passwordVisible = ref(false)
@@ -133,16 +147,18 @@ onMounted(async () => {
   }
   if (auth.currentUser) {
     initStore(true)
-    uni.reLaunch({ url: '/pages/index/index' })
+    uni.reLaunch({ url: homeUrl() })
   }
 })
 
-async function enterApp() {
+async function enterApp(registerNickname = '') {
   const result = await initStore(true)
   if (!result.cloud) {
     uni.showToast({ title: result.message, icon: 'none' })
   }
-  uni.reLaunch({ url: '/pages/index/index' })
+  const name = String(registerNickname || '').trim()
+  if (name) setProfile({ nickname: name })
+  uni.reLaunch({ url: homeUrl() })
 }
 
 async function wechatAuto() {
@@ -165,6 +181,11 @@ async function submit() {
     return
   }
 
+  if (mode.value === 'register' && !nickname.value.trim()) {
+    uni.showToast({ title: '请输入昵称', icon: 'none' })
+    return
+  }
+
   if (mode.value === 'register' && password.value !== confirmPassword.value) {
     uni.showToast({ title: '两次密码不一致', icon: 'none' })
     return
@@ -173,10 +194,10 @@ async function submit() {
   const result =
     mode.value === 'login'
       ? await loginAccount({ phone: phoneNumber, password: password.value })
-      : await registerAccount({ phone: phoneNumber, password: password.value })
+      : await registerAccount({ phone: phoneNumber, password: password.value, nickname: nickname.value })
 
   uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
-  if (result.ok) await enterApp()
+  if (result.ok) await enterApp(mode.value === 'register' ? nickname.value : '')
 }
 </script>
 

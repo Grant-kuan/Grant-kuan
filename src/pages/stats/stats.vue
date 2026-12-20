@@ -6,6 +6,7 @@
     @touchmove="onTouchMove"
     @touchend="onTouchEnd"
     @touchcancel="onTouchEnd"
+    @swipe="onSwipe"
   >
     <nav-bar title="统计" />
 
@@ -159,7 +160,7 @@ import { money, monthLabel, currentMonth } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
 import { useSwipeTabs } from '@/utils/swipeTabs.js'
 
-const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('stats')
+const { onTouchStart, onTouchMove, onTouchEnd, onSwipe } = useSwipeTabs('stats')
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()

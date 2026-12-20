@@ -6,6 +6,7 @@
     @touchmove="onTouchMove"
     @touchend="onTouchEnd"
     @touchcancel="onTouchEnd"
+    @swipe="onSwipe"
   >
     <nav-bar title="账单" />
 
@@ -49,10 +50,16 @@
       <!-- 账户资产 -->
       <scroll-view class="account-scroll" scroll-x :show-scrollbar="false">
         <view class="account-row">
-          <view v-for="account in store.accounts" :key="account.id" class="account-card">
+          <view
+            v-for="account in store.accounts"
+            :key="account.id"
+            class="account-card"
+            @click="onAccountTap(account)"
+          >
             <text class="account-card__icon">{{ account.icon }}</text>
             <text class="account-card__name">{{ account.name }}</text>
-            <text class="account-card__balance">¥{{ money(account.balance) }}</text>
+            <text class="account-card__sub">本月支出</text>
+            <text class="account-card__balance">¥{{ money(accountExpenseOf(account.id)) }}</text>
           </view>
         </view>
       </scroll-view>
@@ -134,6 +141,99 @@
     </view>
 
     <tab-bar current="bill" />
+
+    <!-- 明细弹窗 -->
+    <view v-if="detailRecord" class="detail-mask" @click.self="closeDetail">
+      <view class="detail-modal">
+        <view class="detail-modal__head">
+          <text class="detail-modal__type">{{ detailRecord.type === 'income' ? '收入' : '支出' }}</text>
+          <text :class="['detail-modal__amount', detailRecord.type]">
+            {{ detailRecord.type === 'income' ? '+' : '-' }}¥{{ money(detailRecord.amount) }}
+          </text>
+        </view>
+
+        <view class="detail-rows">
+          <view class="detail-row">
+            <text class="detail-row__label">分类</text>
+            <view class="detail-row__value">
+              <text class="detail-row__icon">{{ detailRecord.categoryIcon }}</text>
+              <text class="detail-row__text">{{ detailRecord.categoryName }}</text>
+            </view>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">账户</text>
+            <text class="detail-row__text">{{ detailRecord.accountName }}</text>
+          </view>
+          <view class="detail-row">
+            <text class="detail-row__label">日期</text>
+            <text class="detail-row__text">{{ dateLabelWithWeek(detailRecord.date) }}</text>
+          </view>
+          <view v-if="detailRecord.barcode" class="detail-row">
+            <text class="detail-row__label">商品单号</text>
+            <text class="detail-row__text">{{ detailRecord.barcode }}</text>
+          </view>
+          <view v-if="detailRecord.note" class="detail-row">
+            <text class="detail-row__label">备注</text>
+            <text class="detail-row__text">{{ detailRecord.note }}</text>
+          </view>
+          <view v-if="detailRecord.createdAt" class="detail-row">
+            <text class="detail-row__label">记录时间</text>
+            <text class="detail-row__text">{{ noteTime(detailRecord.createdAt) }}</text>
+          </view>
+        </view>
+
+        <view class="detail-modal__actions">
+          <view class="detail-modal__btn detail-modal__btn--ghost" @click="closeDetail">
+            <text>关闭</text>
+          </view>
+          <view class="detail-modal__btn detail-modal__btn--danger" @click="onDeleteRecord">
+            <text>删除</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 账户本月流水弹窗（只读） -->
+    <view v-if="activeAccount" class="account-mask" @click.self="closeAccountModal">
+      <view class="account-modal">
+        <view class="account-modal__head">
+          <view class="account-modal__title">
+            <text class="account-modal__icon">{{ activeAccount.icon }}</text>
+            <text class="account-modal__name">{{ activeAccount.name }}</text>
+          </view>
+          <view class="account-modal__sum">
+            <text class="account-modal__sum-label">本月支出</text>
+            <text class="account-modal__sum-value">¥{{ money(accountMonthExpense) }}</text>
+          </view>
+        </view>
+
+        <scroll-view v-if="accountMonthRecords.length" class="account-modal__list" scroll-y>
+          <view v-for="record in accountMonthRecords" :key="record.id" class="account-record">
+            <view class="record-icon" :class="record.type">
+              <text>{{ record.categoryIcon }}</text>
+            </view>
+            <view class="record-main">
+              <text class="record-title">{{ record.categoryName }}</text>
+              <text class="record-sub">
+                {{ dateLabelWithWeek(record.date) }}<text v-if="record.note"> · {{ record.note }}</text>
+              </text>
+            </view>
+            <text class="record-amount" :class="record.type">
+              {{ record.type === 'income' ? '+' : '-' }}¥{{ money(record.amount) }}
+            </text>
+          </view>
+        </scroll-view>
+        <view v-else class="account-modal__empty">
+          <text>本月该账户暂无流水</text>
+        </view>
+
+        <view class="detail-modal__actions">
+          <view class="detail-modal__btn detail-modal__btn--ghost" @click="closeAccountModal">
+            <text>关闭</text>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -152,7 +252,7 @@ import {
   importBills,
   refreshFromCloud,
 } from '@/utils/store.js'
-import { money, monthLabel, dateLabelWithWeek, currentMonth } from '@/utils/format.js'
+import { money, monthLabel, dateLabelWithWeek, currentMonth, noteTime, round2 } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
 // CSV 纯解析（不含 xlsx），App / H5 共用静态引入；xlsx 解析仍由 H5 动态懒加载
 import { parseCsvText } from '@/utils/importBillRows.js'
@@ -160,7 +260,7 @@ import { parseCsvText } from '@/utils/importBillRows.js'
 import { pickTextFileText } from '@/utils/appFilePicker.js'
 import { useSwipeTabs } from '@/utils/swipeTabs.js'
 
-const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('bill')
+const { onTouchStart, onTouchMove, onTouchEnd, onSwipe } = useSwipeTabs('bill')
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()
@@ -175,6 +275,8 @@ const filters = [
 const filterType = ref('all')
 const PAGE_SIZE = 5
 const currentPage = ref(1)
+const detailRecord = ref(null)
+const activeAccount = ref(null)
 
 const monthText = computed(() => monthLabel(store.selectedMonth))
 const pickerMonth = computed(() => `${store.selectedMonth}-01`)
@@ -184,6 +286,37 @@ const expense = computed(() => monthExpense(store.selectedMonth))
 const balance = computed(() => monthBalance(store.selectedMonth))
 
 const monthRecords = computed(() => recordsOfMonth(store.selectedMonth))
+
+/** 指定账户在当前月份的支出合计（账户卡片金额口径）。 */
+function accountExpenseOf(accountId) {
+  return round2(
+    monthRecords.value
+      .filter((r) => r.accountId === accountId && r.type === 'expense')
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0),
+  )
+}
+
+/** 弹窗当前账户的本月全部流水（只读，含收入与支出），按日期倒序。 */
+const accountMonthRecords = computed(() => {
+  if (!activeAccount.value) return []
+  return monthRecords.value
+    .filter((r) => r.accountId === activeAccount.value.id)
+    .slice()
+    .sort(
+      (a, b) =>
+        String(b.date || '').localeCompare(String(a.date || '')) ||
+        String(b.createdAt || '').localeCompare(String(a.createdAt || '')),
+    )
+})
+
+/** 弹窗当前账户本月支出合计。 */
+const accountMonthExpense = computed(() =>
+  round2(
+    accountMonthRecords.value
+      .filter((r) => r.type === 'expense')
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0),
+  ),
+)
 const filteredRecords = computed(() =>
   filterType.value === 'all'
     ? monthRecords.value
@@ -310,21 +443,34 @@ function goAdd() {
 }
 
 function onRecordTap(record) {
-  uni.showActionSheet({
-    itemList: ['删除该笔记录'],
-    success: (res) => {
-      if (res.tapIndex !== 0) return
-      uni.showModal({
-        title: '删除确认',
-        content: `确定删除「${record.categoryName} ¥${money(record.amount)}」吗？删除后账户余额会同步回滚。`,
-        confirmText: '删除',
-        confirmColor: '#f5483b',
-        success: (modal) => {
-          if (!modal.confirm) return
-          const result = deleteRecord(record.id)
-          uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
-        },
-      })
+  detailRecord.value = record
+}
+
+function closeDetail() {
+  detailRecord.value = null
+}
+
+function onAccountTap(account) {
+  activeAccount.value = account
+}
+
+function closeAccountModal() {
+  activeAccount.value = null
+}
+
+function onDeleteRecord() {
+  const record = detailRecord.value
+  if (!record) return
+  uni.showModal({
+    title: '删除确认',
+    content: `确定删除「${record.categoryName} ¥${money(record.amount)}」吗？删除后账户余额会同步回滚。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (modal) => {
+      if (!modal.confirm) return
+      const result = deleteRecord(record.id)
+      detailRecord.value = null
+      uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
     },
   })
 }

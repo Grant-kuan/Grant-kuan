@@ -2,12 +2,16 @@ import { reactive } from 'vue'
 import { currentMonth, round2, toDateStr, toMonth } from './format.js'
 import { getCurrentUserId, getUserStorageKey } from './auth.js'
 import { fetchSnapshot, syncSnapshot } from './api.js'
+import { getGlobal } from './global.js'
 
 /**
- * 全局记账 + 记事本数据仓库（单例 reactive）。
+ * 全局记账 + 记事本数据仓库（宿主级单例 reactive）。
+ * - 实例挂在 App 宿主 globalData（见 global.js），App 端 vue 包与 nvue 包共享同一实例，
+ *   避免 ESM 被各包内联后出现两份独立内存副本。
  * - 本地优先：所有数据通过 uni.storage 持久化，离线可用。
  * - 预留后端：后续可在 persist() 后调用 api.syncSnapshot 做云端同步。
- * - 页面直接 import { store, xxxSelectors } 使用，computed 中读取即建立响应式依赖。
+ * - 页面直接 import { store, xxxSelectors } 使用，computed 中读取即建立响应式依赖；
+ *   `store` 为转发代理，读写落到宿主全局实例上。
  */
 
 export const DEFAULT_CATEGORIES = [
@@ -65,17 +69,40 @@ export function noteColorBorder(key) {
   return (NOTE_COLORS.find((item) => item.key === key) || NOTE_COLORS[0]).border
 }
 
-export const store = reactive({
-  ready: false,
-  profile: { nickname: '记账人', motto: '记录每一笔，掌控每一天' },
-  accounts: [],
-  categories: [],
-  records: [],
-  budgets: {},
-  noteCategories: [],
-  notes: [],
-  selectedMonth: currentMonth(),
-})
+function createStoreState() {
+  return reactive({
+    ready: false,
+    profile: { nickname: '记账人', motto: '记录每一笔，掌控每一天' },
+    accounts: [],
+    categories: [],
+    records: [],
+    budgets: {},
+    noteCategories: [],
+    notes: [],
+    selectedMonth: currentMonth(),
+  })
+}
+
+/** 取宿主全局唯一 store 实例（vue 包与 nvue 包共享同一实例）。 */
+export function getStore() {
+  return getGlobal('grantStore', createStoreState)
+}
+
+/**
+ * 兼容既有导入的 `store` 代理：属性读写转发到宿主全局实例，
+ * 页面仍可 `import { store } from '@/utils/store.js'` 并直接 `store.xxx` 使用。
+ */
+export const store = new Proxy(
+  {},
+  {
+    get: (target, prop) => getStore()[prop],
+    set: (target, prop, value) => {
+      getStore()[prop] = value
+      return true
+    },
+    has: (target, prop) => prop in getStore(),
+  },
+)
 
 let initialized = false
 // 初始化（云端快照拉取确认）进行中：此阶段只写本地，不把空 / 半成品快照上云，
@@ -87,19 +114,21 @@ function genId() {
 }
 
 function buildSnapshot() {
+  const s = getStore()
   return {
-    profile: store.profile,
-    accounts: store.accounts,
-    categories: store.categories,
-    records: store.records,
-    budgets: store.budgets,
-    noteCategories: store.noteCategories,
-    notes: store.notes,
-    selectedMonth: store.selectedMonth,
+    profile: s.profile,
+    accounts: s.accounts,
+    categories: s.categories,
+    records: s.records,
+    budgets: s.budgets,
+    noteCategories: s.noteCategories,
+    notes: s.notes,
+    selectedMonth: s.selectedMonth,
   }
 }
 
 function persist({ allowEmpty = false } = {}) {
+  const s = getStore()
   const userId = getCurrentUserId()
   if (!userId) return
   try {
@@ -135,145 +164,6 @@ function normalize(data) {
     selectedMonth: typeof data.selectedMonth === 'string' && data.selectedMonth ? data.selectedMonth : currentMonth(),
   }
   return merged
-}
-
-/* ===================== 示例数据（首次启动注入，可在“我的”清空） ===================== */
-
-function seedDate(monthOffset, day) {
-  const now = new Date()
-  const target = new Date(now.getFullYear(), now.getMonth() + monthOffset, day)
-  return target > now ? toDateStr(now) : toDateStr(target)
-}
-
-function seedIso(monthOffset, day, hour, minute) {
-  const now = new Date()
-  const target = new Date(now.getFullYear(), now.getMonth() + monthOffset, day, hour, minute)
-  return (target > now ? now : target).toISOString()
-}
-
-function buildSeed() {
-  const records = []
-  let seq = 0
-  const push = (monthOffset, day, type, amount, categoryId, accountId, note = '') => {
-    seq += 1
-    const category = DEFAULT_CATEGORIES.find((c) => c.id === categoryId)
-    const account = DEFAULT_ACCOUNTS.find((a) => a.id === accountId)
-    records.push({
-      id: `seed-${seq}`,
-      type,
-      amount: round2(amount),
-      categoryId,
-      categoryName: category ? category.name : '其他',
-      categoryIcon: category ? category.icon : '📦',
-      accountId,
-      accountName: account ? account.name : '账户',
-      note,
-      date: seedDate(monthOffset, day),
-      createdAt: seedIso(monthOffset, day, 9 + (seq % 10), (seq * 7) % 60),
-    })
-  }
-
-  // 本月
-  push(0, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(0, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(0, 2, 'expense', 128.5, 'food', 'wechat', '周末聚餐')
-  push(0, 3, 'expense', 36, 'transport', 'wechat', '地铁通勤')
-  push(0, 5, 'expense', 299, 'shopping', 'alipay', '冬季外套')
-  push(0, 7, 'expense', 86, 'food', 'wechat', '工作日午餐')
-  push(0, 8, 'expense', 159, 'entertainment', 'alipay', '电影与零食')
-  push(0, 9, 'expense', 45, 'transport', 'wechat', '打车')
-  push(0, 11, 'expense', 210, 'food', 'wechat', '超市采购')
-  push(0, 12, 'expense', 68, 'medical', 'alipay', '常备药品')
-
-  // 上月
-  push(-1, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(-1, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(-1, 4, 'expense', 156, 'food', 'wechat', '朋友聚餐')
-  push(-1, 6, 'expense', 420, 'shopping', 'alipay', '运动鞋')
-  push(-1, 9, 'expense', 58, 'transport', 'wechat', '打车')
-  push(-1, 12, 'expense', 230, 'entertainment', 'alipay', '周末聚会')
-  push(-1, 15, 'expense', 99, 'education', 'wechat', '在线课程')
-  push(-1, 18, 'expense', 188, 'food', 'wechat', '家庭聚餐')
-  push(-1, 22, 'expense', 76, 'communication', 'alipay', '话费充值')
-  push(-1, 25, 'income', 800, 'bonus', 'alipay', '项目奖金')
-
-  // 上上月
-  push(-2, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(-2, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(-2, 5, 'expense', 320, 'travel', 'alipay', '周边短途游')
-  push(-2, 8, 'expense', 145, 'food', 'wechat', '餐饮')
-  push(-2, 14, 'expense', 260, 'shopping', 'alipay', '家居日用品')
-  push(-2, 20, 'expense', 88, 'transport', 'wechat', '加油')
-
-  // 更早月份，保证近 6 月趋势图完整
-  push(-3, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(-3, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(-3, 6, 'expense', 178, 'food', 'wechat', '餐饮')
-  push(-3, 11, 'expense', 359, 'shopping', 'alipay', '数码配件')
-  push(-3, 19, 'expense', 120, 'entertainment', 'alipay', '演出门票')
-
-  push(-4, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(-4, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(-4, 7, 'expense', 96, 'food', 'wechat', '餐饮')
-  push(-4, 16, 'expense', 240, 'transport', 'wechat', '通勤与打车')
-  push(-4, 23, 'expense', 150, 'gift', 'alipay', '生日礼物')
-
-  push(-5, 10, 'income', 12800, 'salary', 'bank', '月度工资')
-  push(-5, 1, 'expense', 2600, 'rent', 'bank', '房租')
-  push(-5, 9, 'expense', 132, 'food', 'wechat', '餐饮')
-  push(-5, 18, 'expense', 480, 'travel', 'alipay', '周末旅行')
-
-  // 记事本示例
-  const nowMs = Date.now()
-  const seedNotes = [
-    {
-      id: 'seed-note-1',
-      title: '本周工作计划',
-      content: '1. 完成记账小程序「记事本」模块\n2. 整理本月收支与预算执行情况\n3. 周五前提交项目周报',
-      categoryId: 'note_work',
-      categoryName: '工作',
-      categoryIcon: '💼',
-      pinned: true,
-      color: 'blue',
-      createdAt: new Date(nowMs - 1000 * 60 * 60 * 26).toISOString(),
-      updatedAt: new Date(nowMs - 1000 * 60 * 60 * 2).toISOString(),
-    },
-    {
-      id: 'seed-note-2',
-      title: '产品灵感：记账 + 备忘',
-      content: '把每笔消费和当时的想法关联起来，月底回顾时，能看到消费背后的故事，而不只是一串数字。',
-      categoryId: 'note_idea',
-      categoryName: '灵感',
-      categoryIcon: '💡',
-      pinned: false,
-      color: 'yellow',
-      createdAt: new Date(nowMs - 1000 * 60 * 60 * 50).toISOString(),
-      updatedAt: new Date(nowMs - 1000 * 60 * 60 * 20).toISOString(),
-    },
-    {
-      id: 'seed-note-3',
-      title: '周末采购清单',
-      content: '牛奶、鸡蛋、全麦面包、咖啡豆、洗衣液，顺便给绿植浇水。',
-      categoryId: 'note_life',
-      categoryName: '生活',
-      categoryIcon: '🏠',
-      pinned: false,
-      color: 'green',
-      createdAt: new Date(nowMs - 1000 * 60 * 60 * 72).toISOString(),
-      updatedAt: new Date(nowMs - 1000 * 60 * 60 * 72).toISOString(),
-    },
-  ]
-
-  return {
-    profile: { nickname: '记账人', motto: '记录每一笔，掌控每一天' },
-    accounts: DEFAULT_ACCOUNTS.map((a) => ({ ...a })),
-    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
-    records,
-    budgets: { [currentMonth()]: 6000, [toMonth(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1))]: 5500 },
-    noteCategories: DEFAULT_NOTE_CATEGORIES.map((c) => ({ ...c })),
-    notes: seedNotes,
-    selectedMonth: currentMonth(),
-  }
 }
 
 function buildEmpty() {
@@ -330,10 +220,6 @@ export async function initStore(force = false) {
   } finally {
     bootstraping = false
   }
-}
-
-export function saveStore() {
-  persist()
 }
 
 /** 下拉刷新：从云端重新拉取当前账号快照并覆盖本地（云端无数据时保留本地）。 */
@@ -503,6 +389,11 @@ export function deleteCategory(id) {
   return { ok: true, message: '分类已删除，历史账目仍保留' }
 }
 
+/** 统计该分类被多少条历史账目引用（删除前提醒用）。 */
+export function categoryUsageCount(categoryId) {
+  return store.records.filter((r) => r.categoryId === categoryId).length
+}
+
 export function setProfile(patch = {}) {
   store.profile = { ...store.profile, ...patch }
   persist()
@@ -538,6 +429,9 @@ export function addNote(payload = {}) {
     categoryIcon: category ? category.icon : '📝',
     pinned: !!payload.pinned,
     color: NOTE_COLOR_KEYS.includes(payload.color) ? payload.color : 'default',
+    remindAt: String(payload.remindAt || ''),
+    remindFired: false,
+    remindNotifiedAt: '',
     createdAt: now,
     updatedAt: now,
   }
@@ -570,6 +464,12 @@ export function updateNote(id, patch = {}) {
       note.categoryIcon = category.icon
     }
   }
+  if (Object.prototype.hasOwnProperty.call(patch, 'remindAt')) {
+    note.remindAt = String(patch.remindAt || '')
+    // 更换提醒时间后允许再次到点提醒
+    note.remindFired = false
+    note.remindNotifiedAt = ''
+  }
   note.updatedAt = new Date().toISOString()
   persist()
   return { ok: true, message: '记事已更新', note }
@@ -589,6 +489,42 @@ export function toggleNotePin(id) {
   note.pinned = !note.pinned
   persist()
   return { ok: true, message: note.pinned ? '已置顶' : '已取消置顶', pinned: note.pinned }
+}
+
+/** 提醒未确认后的重试间隔（毫秒）：5 分钟。 */
+export const REMIND_RETRY_INTERVAL = 5 * 60 * 1000
+
+/**
+ * 扫描已到点、尚未消除的记事，返回本轮需要弹出的提醒列表。
+ * - 未确认（未消除）的提醒在间隔内不重复弹出；
+ * - 到点即记录最近一次通知时间 remindNotifiedAt，但不标记 fired；
+ * - 确认消除走 dismissNoteReminder。
+ */
+export function checkNoteReminders() {
+  const now = Date.now()
+  const due = []
+  let changed = false
+  store.notes.forEach((note) => {
+    if (!note.remindAt || note.remindFired) return
+    const ts = new Date(note.remindAt).getTime()
+    if (Number.isNaN(ts) || ts > now) return
+    const lastNotify = note.remindNotifiedAt ? new Date(note.remindNotifiedAt).getTime() : 0
+    if (lastNotify && now - lastNotify < REMIND_RETRY_INTERVAL) return
+    note.remindNotifiedAt = new Date(now).toISOString()
+    changed = true
+    due.push(note)
+  })
+  if (changed) persist()
+  return due
+}
+
+/** 确认提醒：标记为已消除，不再重复提醒。 */
+export function dismissNoteReminder(id) {
+  const note = store.notes.find((n) => n.id === id)
+  if (!note) return
+  note.remindFired = true
+  note.remindNotifiedAt = ''
+  persist()
 }
 
 export function addNoteCategory({ name, icon } = {}) {
@@ -631,6 +567,20 @@ export function monthExpense(month = store.selectedMonth) {
 
 export function monthBalance(month = store.selectedMonth) {
   return round2(monthIncome(month) - monthExpense(month))
+}
+
+/** 某月份按日汇总：{ 'YYYY-MM-DD': { date, expense, expenseCount } }，供统计页日历展示（仅支出） */
+export function dailySummary(month = store.selectedMonth) {
+  const map = {}
+  recordsOfMonth(month).forEach((r) => {
+    const d = String(r.date || '').slice(0, 10)
+    if (!map[d]) map[d] = { date: d, expense: 0, expenseCount: 0 }
+    if (r.type === 'expense') {
+      map[d].expense = round2(map[d].expense + Number(r.amount || 0))
+      map[d].expenseCount += 1
+    }
+  })
+  return map
 }
 
 export function totalAssets() {
@@ -724,43 +674,6 @@ export function queryNotes({ keyword = '', categoryId = 'all' } = {}) {
   })
 }
 
-/* ===================== 数据管理：导出 / 导入 / 重置 ===================== */
-
-export function exportData() {
-  return JSON.stringify(
-    {
-      app: 'grant-jizhang',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      profile: store.profile,
-      accounts: store.accounts,
-      categories: store.categories,
-      records: store.records,
-      budgets: store.budgets,
-      noteCategories: store.noteCategories,
-      notes: store.notes,
-      selectedMonth: store.selectedMonth,
-    },
-    null,
-    2,
-  )
-}
-
-export function importData(text) {
-  let data
-  try {
-    data = typeof text === 'string' ? JSON.parse(text) : text
-  } catch (error) {
-    return { ok: false, message: '文件格式不正确，无法解析' }
-  }
-  if (!data || !Array.isArray(data.records)) {
-    return { ok: false, message: '缺少账目数据，导入失败' }
-  }
-  Object.assign(store, normalize(data))
-  persist({ allowEmpty: true })
-  return { ok: true, message: '数据导入成功' }
-}
-
 /** 账单去重指纹：日期 + 类型 + 金额 + 分类名 + 备注 + 条码，避免重复导入同一文件 */
 function recordFingerprint(record) {
   return [
@@ -851,26 +764,6 @@ export function importBills(rows) {
     skipped,
     duplicates,
   }
-}
-
-/** 清空全部数据（保留空的默认账户、分类与笔记分类） */
-export function clearAllData() {
-  store.records = []
-  store.budgets = {}
-  store.accounts = DEFAULT_ACCOUNTS.map((a) => ({ ...a }))
-  store.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }))
-  store.notes = []
-  store.noteCategories = DEFAULT_NOTE_CATEGORIES.map((c) => ({ ...c }))
-  store.selectedMonth = currentMonth()
-  persist({ allowEmpty: true })
-  return { ok: true, message: '已清空全部数据' }
-}
-
-/** 恢复为示例数据 */
-export function resetToSeed() {
-  Object.assign(store, buildSeed())
-  persist()
-  return { ok: true, message: '已恢复示例数据' }
 }
 
 // 模块加载即初始化，保证页面 import 时数据就绪

@@ -1,0 +1,771 @@
+<template>
+  <view class="mine-panel">
+    <scroll-view class="mine-scroll" scroll-y>
+      <view class="mine-body">
+        <!-- 用户信息卡 -->
+        <view class="user-card">
+          <view class="user-avatar">
+            <text class="user-avatar__text">{{ avatarText.slice(0, 1) }}</text>
+          </view>
+          <view class="user-info">
+            <text class="user-account">{{ currentUsername }}</text>
+            <text class="user-motto" lines="1">{{ store.profile.motto || '记录每一笔，掌控每一天' }}</text>
+          </view>
+          <view class="user-actions">
+            <view class="user-logout" @click="logout">
+              <text class="user-logout__text">退出登录</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 数据统计 -->
+        <view class="stats-grid">
+          <view
+            v-for="item in statistics"
+            :key="item.label"
+            class="stat-card"
+            @click="openStatistic(item.target)"
+          >
+            <text class="stat-value">{{ item.value }}</text>
+            <text class="stat-label">{{ item.label }}</text>
+          </view>
+        </view>
+
+        <!-- 我的账户 -->
+        <view class="section">
+          <view class="section-head">
+            <text class="section-title">我的账户</text>
+            <view class="section-add" @click="openAddAccount">
+              <text class="section-add__text">＋ 新增账户</text>
+            </view>
+          </view>
+          <view class="account-card">
+            <view
+              v-for="account in store.accounts"
+              :key="account.id"
+              class="account-row"
+              @click="openAccount(account.id)"
+            >
+              <view class="account-left">
+                <text class="account-icon">{{ account.icon }}</text>
+                <text class="account-name">{{ account.name }}</text>
+              </view>
+              <text class="account-balance">¥{{ money(account.balance) }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 常用功能 -->
+        <view class="section">
+          <text class="section-title">常用功能</text>
+          <view class="menu-card">
+            <view class="menu-row" @click="goNotes">
+              <text class="menu-icon">📝</text>
+              <text class="menu-label">记事本</text>
+              <text class="menu-count">{{ notesCount }} 条</text>
+              <text class="menu-arrow">›</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 关于 -->
+        <view class="about-card">
+          <!-- #ifdef H5 -->
+          <view class="about-download" @click="openApkDownload">
+            <text class="about-download__icon">📱</text>
+            <text class="about-download__label">下载安卓版</text>
+            <text class="about-download__arrow">›</text>
+          </view>
+          <!-- #endif -->
+          <view class="about-row">
+            <text class="about-name">记账本</text>
+            <text class="about-version">{{ displayVersion }}</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 账户详情弹窗 -->
+    <view v-if="selectedAccount" class="modal-mask" @click="closeAccountDetail">
+      <view class="modal" @click.stop>
+        <view class="modal-head">
+          <text class="modal-title">账户详情</text>
+          <text class="modal-close" @click="closeAccountDetail">×</text>
+        </view>
+        <view class="account-detail">
+          <text class="account-detail__icon">{{ selectedAccount.icon }}</text>
+          <text class="account-detail__name">{{ selectedAccount.name }}</text>
+          <text class="account-detail__balance">¥{{ money(selectedAccount.balance) }}</text>
+          <text class="account-detail__count">关联流水：{{ accountRecordCount }} 笔</text>
+        </view>
+        <view class="modal-actions">
+          <view class="modal-btn modal-btn--ghost" @click="removeAccount">
+            <text class="modal-btn-text modal-btn-text--ghost">删除</text>
+          </view>
+          <view class="modal-btn modal-btn--primary" @click="openEditAccount">
+            <text class="modal-btn-text modal-btn-text--primary">编辑</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 新增/编辑账户弹窗 -->
+    <view v-if="showAccountForm" class="modal-mask" @click="closeAccountForm">
+      <view class="modal" @click.stop>
+        <view class="modal-head">
+          <text class="modal-title">{{ editingAccountId ? '编辑账户' : '新增账户' }}</text>
+          <text class="modal-close" @click="closeAccountForm">×</text>
+        </view>
+        <text class="modal-label">账户名称</text>
+        <input
+          v-model="accountNameInput"
+          class="modal-input"
+          maxlength="12"
+          placeholder="例如：现金、储蓄卡"
+          placeholder-class="modal-placeholder"
+        />
+        <text class="modal-label">账户余额</text>
+        <input
+          v-model="accountBalanceInput"
+          class="modal-input"
+          type="digit"
+          placeholder="请输入余额"
+          placeholder-class="modal-placeholder"
+        />
+        <text class="modal-label">账户图标</text>
+        <view class="account-icon-grid">
+          <view
+            v-for="icon in accountIcons"
+            :key="icon"
+            :class="['account-icon-item', { 'is-active': accountIconInput === icon }]"
+            @click="accountIconInput = icon"
+          >
+            <text class="account-icon-item__text">{{ icon }}</text>
+          </view>
+        </view>
+        <view class="modal-actions">
+          <view class="modal-btn modal-btn--ghost" @click="closeAccountForm">
+            <text class="modal-btn-text modal-btn-text--ghost">取消</text>
+          </view>
+          <view class="modal-btn modal-btn--primary" @click="saveAccount">
+            <text class="modal-btn-text modal-btn-text--primary">保存</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import {
+  store,
+  getAccount,
+  addAccount,
+  updateAccount,
+  deleteAccount,
+} from '@/utils/store.js'
+import {
+  auth,
+  logoutAccount,
+} from '@/utils/auth.js'
+import { money } from '@/utils/format.js'
+import {
+  getCurrentVersion,
+} from '@/utils/version.js'
+
+const emit = defineEmits(['logout', 'switch'])
+
+const selectedAccount = ref(null)
+const showAccountForm = ref(false)
+const editingAccountId = ref('')
+const accountNameInput = ref('')
+const accountBalanceInput = ref('')
+const accountIconInput = ref('💰')
+const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
+
+const currentUsername = computed(() => {
+  const user = auth.currentUser
+  if (!user) return '未登录'
+  const sessionName = (user.nickname || '').trim()
+  return sessionName || user.phone || '微信用户'
+})
+const avatarText = computed(() => currentUsername.value)
+const currentVersion = getCurrentVersion()
+
+const apkFileName = computed(
+  () => `grant-jizhang-${currentVersion.versionName}.apk`
+)
+const apkUrl = computed(() => `/apk/${apkFileName.value}`)
+
+const displayVersion = computed(() => `v${currentVersion.versionName}`)
+
+function openApkDownload() {
+  // #ifdef H5
+  window.open(apkUrl.value, '_blank')
+  // #endif
+}
+
+const statistics = computed(() => [
+  { value: store.records.length, label: '流水笔数', target: 'records' },
+  { value: store.accounts.length, label: '资金账户', target: 'accounts' },
+  { value: store.categories.length, label: '收支分类', target: 'categories' },
+  { value: Object.keys(store.budgets).length, label: '月度预算', target: 'budget' },
+])
+
+const notesCount = computed(() => store.notes.length)
+const accountRecordCount = computed(() =>
+  selectedAccount.value
+    ? store.records.filter((record) => record.accountId === selectedAccount.value.id).length
+    : 0,
+)
+
+function openStatistic(target) {
+  // 流水笔数：切到账单 Tab（容器内切换），不进旧独立页
+  if (target === 'records') {
+    emit('switch', 1)
+    return
+  }
+  const pageByTarget = {
+    categories: '/pages/category/category',
+    budget: '/pages/budget/budget',
+  }
+  const page = pageByTarget[target]
+  if (page) {
+    uni.navigateTo({ url: page })
+  }
+}
+
+function openAccount(id) {
+  selectedAccount.value = getAccount(id)
+}
+
+function closeAccountDetail() {
+  selectedAccount.value = null
+}
+
+function openAddAccount() {
+  editingAccountId.value = ''
+  accountNameInput.value = ''
+  accountBalanceInput.value = ''
+  accountIconInput.value = '💰'
+  showAccountForm.value = true
+}
+
+function openEditAccount() {
+  const account = selectedAccount.value
+  if (!account) return
+  editingAccountId.value = account.id
+  accountNameInput.value = account.name
+  accountBalanceInput.value = String(account.balance)
+  accountIconInput.value = account.icon
+  selectedAccount.value = null
+  showAccountForm.value = true
+}
+
+function closeAccountForm() {
+  showAccountForm.value = false
+}
+
+function saveAccount() {
+  if (!accountBalanceInput.value.trim()) {
+    uni.showToast({ title: '请输入账户余额', icon: 'none' })
+    return
+  }
+  const payload = {
+    name: accountNameInput.value,
+    balance: Number(accountBalanceInput.value),
+    icon: accountIconInput.value,
+  }
+  const result = editingAccountId.value
+    ? updateAccount(editingAccountId.value, payload)
+    : addAccount(payload)
+  uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+  if (result.ok) closeAccountForm()
+}
+
+function removeAccount() {
+  const account = selectedAccount.value
+  if (!account) return
+  uni.showModal({
+    title: '删除账户',
+    content: `确定删除「${account.name}」吗？已有流水仍会保留。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (res) => {
+      if (!res.confirm) return
+      const result = deleteAccount(account.id)
+      uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+      if (result.ok) closeAccountDetail()
+    },
+  })
+}
+
+function goNotes() {
+  uni.navigateTo({ url: '/pages/notes/notes' })
+}
+
+function logout() {
+  uni.showModal({
+    title: '退出登录',
+    content: '退出后可登录其他账号；当前账号数据会保留。',
+    confirmText: '退出',
+    success: (res) => {
+      if (!res.confirm) return
+      logoutAccount()
+      emit('logout')
+    },
+  })
+}
+</script>
+
+<style scoped>
+.mine-panel {
+  flex: 1;
+  flex-direction: column;
+  background-color: #f5f6f8;
+}
+
+.mine-scroll {
+  flex: 1;
+}
+
+.mine-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+}
+
+/* ===== 用户卡 ===== */
+.user-card {
+  margin-top: 20rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 34rpx;
+  padding-bottom: 34rpx;
+  border-radius: 32rpx;
+  background-color: #4b79ff;
+  flex-direction: row;
+  align-items: center;
+}
+
+.user-avatar {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 52rpx;
+  background-color: rgba(255, 255, 255, 0.24);
+  border-width: 4rpx;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.5);
+  align-items: center;
+  justify-content: center;
+}
+
+.user-avatar__text {
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.user-info {
+  flex: 1;
+  margin-left: 24rpx;
+  flex-direction: column;
+}
+
+.user-account {
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.user-motto {
+  margin-top: 8rpx;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 24rpx;
+}
+
+.user-actions {
+  flex-direction: column;
+  align-items: center;
+}
+
+.user-logout {
+  margin-top: 16rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+  border-radius: 999rpx;
+  background-color: rgba(245, 72, 59, 0.22);
+}
+
+.user-logout__text {
+  color: #ffffff;
+  font-size: 22rpx;
+}
+
+/* ===== 统计四宫格 ===== */
+.stats-grid {
+  margin-top: 24rpx;
+  flex-direction: row;
+}
+
+.stat-card {
+  flex: 1;
+  margin-right: 16rpx;
+  padding-top: 24rpx;
+  padding-bottom: 24rpx;
+  border-radius: 24rpx;
+  background-color: #ffffff;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-value {
+  color: #1d2b40;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.stat-label {
+  margin-top: 8rpx;
+  color: #98a1af;
+  font-size: 22rpx;
+}
+
+/* ===== 区块 ===== */
+.section {
+  margin-top: 32rpx;
+}
+
+.section-title {
+  padding-left: 14rpx;
+  padding-right: 14rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  border-radius: 999rpx;
+  background-color: #e8f0ff;
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.section-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: 8rpx;
+  margin-right: 8rpx;
+  margin-bottom: 18rpx;
+}
+
+.section-add {
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+  border-radius: 999rpx;
+  background-color: #e8f0ff;
+}
+
+.section-add__text {
+  color: #4b79ff;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.account-card {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.account-row {
+  height: 104rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #edf0f4;
+}
+
+.account-left {
+  flex-direction: row;
+  align-items: center;
+}
+
+.account-icon {
+  font-size: 38rpx;
+  margin-right: 18rpx;
+}
+
+.account-name {
+  color: #29394f;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.account-balance {
+  color: #1d2b40;
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+/* ===== 菜单 ===== */
+.menu-card {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.menu-row {
+  height: 96rpx;
+  flex-direction: row;
+  align-items: center;
+}
+
+.menu-icon {
+  font-size: 32rpx;
+  margin-right: 18rpx;
+}
+
+.menu-label {
+  flex: 1;
+  color: #29394f;
+  font-size: 28rpx;
+}
+
+.menu-count {
+  margin-right: 12rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+}
+
+.menu-arrow {
+  color: #98a1af;
+  font-size: 38rpx;
+}
+
+/* ===== 关于 ===== */
+.about-card {
+  margin-top: 32rpx;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.about-download {
+  flex-direction: row;
+  align-items: center;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  margin-bottom: 18rpx;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #edf0f4;
+}
+
+.about-download__icon {
+  font-size: 32rpx;
+  margin-right: 18rpx;
+}
+
+.about-download__label {
+  flex: 1;
+  color: #29394f;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.about-download__arrow {
+  color: #98a1af;
+  font-size: 38rpx;
+}
+
+.about-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.about-name {
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.about-version {
+  color: #98a1af;
+  font-size: 23rpx;
+}
+
+/* ===== 弹窗 ===== */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(20, 29, 45, 0.45);
+  align-items: center;
+  justify-content: center;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+
+.modal {
+  width: 620rpx;
+  background-color: #ffffff;
+  border-radius: 30rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 36rpx;
+  padding-bottom: 36rpx;
+}
+
+.modal-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.modal-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.modal-close {
+  color: #8d97a6;
+  font-size: 52rpx;
+}
+
+.modal-input {
+  width: 556rpx;
+  height: 88rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  border-radius: 16rpx;
+  background-color: #f6f8fb;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8ebf0;
+  color: #1d2b40;
+  font-size: 28rpx;
+}
+
+.modal-label {
+  margin-top: 22rpx;
+  margin-bottom: 12rpx;
+  color: #5b6678;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.modal-placeholder {
+  color: #b6bdc9;
+}
+
+.modal-actions {
+  margin-top: 32rpx;
+  flex-direction: row;
+}
+
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 16rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-btn--ghost {
+  background-color: #f1f3f7;
+  margin-right: 18rpx;
+}
+
+.modal-btn--primary {
+  background-color: #4b79ff;
+}
+
+.modal-btn-text {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.modal-btn-text--ghost {
+  color: #5b6678;
+}
+
+.modal-btn-text--primary {
+  color: #ffffff;
+}
+
+/* ===== 账户详情 ===== */
+.account-detail {
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12rpx;
+  padding-bottom: 28rpx;
+}
+
+.account-detail__icon {
+  font-size: 72rpx;
+}
+
+.account-detail__name {
+  margin-top: 14rpx;
+  color: #29394f;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.account-detail__balance {
+  margin-top: 10rpx;
+  color: #1d2b40;
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.account-detail__count {
+  margin-top: 12rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+}
+
+.account-icon-grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.account-icon-item {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 16rpx;
+  background-color: #f6f8fb;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: transparent;
+  margin-right: 14rpx;
+  margin-bottom: 14rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-icon-item.is-active {
+  border-color: #4b79ff;
+  background-color: #e8f0ff;
+}
+
+.account-icon-item__text {
+  font-size: 36rpx;
+}
+</style>

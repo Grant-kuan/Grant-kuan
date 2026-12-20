@@ -161,6 +161,7 @@ import { reactive, computed, ref } from 'vue'
 import { store, addRecord } from '@/utils/store.js'
 import { toDateStr } from '@/utils/format.js'
 import { safeAreaBottom, requestCameraPermission } from '@/utils/system.js'
+import { homeUrl } from '@/utils/route.js'
 
 const today = toDateStr()
 
@@ -302,7 +303,7 @@ function save() {
   setTimeout(() => {
     uni.navigateBack({
       delta: 1,
-      fail: () => uni.reLaunch({ url: '/pages/index/index' }),
+      fail: () => uni.reLaunch({ url: homeUrl() }),
     })
   }, 600)
 }

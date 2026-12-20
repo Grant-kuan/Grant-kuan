@@ -33,9 +33,7 @@
   font-size: calc(40rpx + 3px);
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-all;
 }
 
 .home-greeting__date {
@@ -266,6 +264,65 @@
   line-height: 1;
 }
 
+/* ===== 最近记事明细 ===== */
+.note-mini {
+  margin-top: 16rpx;
+  padding: 8rpx 28rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+}
+
+.note-mini__row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f2f4f7;
+}
+
+.note-mini__row:last-child {
+  border-bottom: none;
+}
+
+.note-mini__tag {
+  display: flex;
+  align-items: center;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.note-mini__icon {
+  font-size: calc(28rpx + 3px);
+  margin-right: 8rpx;
+}
+
+.note-mini__cat {
+  color: #8a94a6;
+  font-size: calc(22rpx + 3px);
+}
+
+.note-mini__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-mini__title {
+  color: #1d2b40;
+  font-size: calc(27rpx + 3px);
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note-mini__content {
+  margin-top: 4rpx;
+  color: #5b6678;
+  font-size: calc(24rpx + 3px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* ===== 预算迷你卡 ===== */
 .budget-mini {
   margin-top: 24rpx;
@@ -395,12 +452,18 @@
   color: #29394f;
   font-size: calc(29rpx + 3px);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .record-sub {
   margin-top: 6rpx;
   color: #a0a8b5;
   font-size: calc(23rpx + 3px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .record-amount {

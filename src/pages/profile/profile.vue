@@ -5,6 +5,7 @@
     @touchmove="onTouchMove"
     @touchend="onTouchEnd"
     @touchcancel="onTouchEnd"
+    @swipe="onSwipe"
   >
     <nav-bar title="我的" bg="transparent" color="#ffffff" />
 
@@ -34,13 +35,11 @@
       </view>
           <text class="user-motto">{{ store.profile.motto || '记录每一笔，掌控每一天' }}</text>
         </view>
-        <view class="user-edit" @click="openEdit">
-          <text>编辑</text>
-        </view>
-        <view class="menu-row menu-row--danger" @click="logout">
-            <text class="menu-label menu-label--danger">退出登录</text>
-            <text class="menu-arrow">›</text>
+        <view class="user-actions">
+          <view class="user-logout" @click="logout">
+            <text>退出登录</text>
           </view>
+        </view>
       </view>
 
       <!-- 数据统计 -->
@@ -106,13 +105,6 @@
           <text class="about-download__label">下载安卓版</text>
           <text class="about-download__arrow">›</text>
         </a>
-        <!-- #endif -->
-        <!-- #ifdef APP-PLUS -->
-        <view v-if="updateAvailable" class="about-download" @click="promptUpdate">
-          <text class="about-download__icon">⬆️</text>
-          <text class="about-download__label">新版本 v{{ latestVersion.versionName }}</text>
-          <text class="about-download__arrow">›</text>
-        </view>
         <!-- #endif -->
         <view class="about-row">
           <text class="about-name">记账本</text>
@@ -185,35 +177,14 @@
       </view>
     </view>
 
-    <!-- 编辑昵称弹窗 -->
-    <view v-if="showEdit" class="modal-mask" @click.self="showEdit = false">
-      <view class="modal">
-        <view class="modal-head">
-          <text class="modal-title">编辑昵称</text>
-          <text class="modal-close" @click="showEdit = false">×</text>
-        </view>
-        <input
-          v-model="nicknameInput"
-          class="modal-input"
-          maxlength="12"
-          placeholder="请输入昵称"
-          placeholder-class="modal-placeholder"
-        />
-        <view class="modal-actions">
-          <button class="modal-btn modal-btn--ghost" @click="showEdit = false">取消</button>
-          <button class="modal-btn modal-btn--primary" @click="saveNickname">保存</button>
-        </view>
-      </view>
-    </view>
   </view>
 </template>
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
 import {
   store,
-  setProfile,
   getAccount,
   addAccount,
   updateAccount,
@@ -229,15 +200,10 @@ import { safeAreaBottom } from '@/utils/system.js'
 import { useSwipeTabs } from '@/utils/swipeTabs.js'
 import {
   getCurrentVersion,
-  fetchLatestVersion,
-  hasUpdate,
-  downloadAndInstallApk,
 } from '@/utils/version.js'
 
-const showEdit = ref(false)
-const { onTouchStart, onTouchMove, onTouchEnd } = useSwipeTabs('mine')
+const { onTouchStart, onTouchMove, onTouchEnd, onSwipe } = useSwipeTabs('mine')
 const scrollTarget = ref('')
-const nicknameInput = ref('')
 const selectedAccount = ref(null)
 const showAccountForm = ref(false)
 const editingAccountId = ref('')
@@ -249,15 +215,12 @@ const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
 const currentUsername = computed(() => {
   const user = auth.currentUser
   if (!user) return '未登录'
-  return user.phone || store.profile.nickname || '微信用户'
+  const sessionName = (user.nickname || '').trim()
+  return sessionName || user.phone || '微信用户'
 })
 const avatarText = computed(() => currentUsername.value)
-// 当前已安装版本（打包时写入 manifest）；最新版本以后端返回为准，三端一致展示
+// 当前已安装版本（打包时写入 manifest）；关于页仅展示本机版本，更新提示在首页弹窗
 const currentVersion = getCurrentVersion()
-const latestVersion = ref(null)
-const updateAvailable = ref(false)
-const installing = ref(false)
-let updatePrompted = false
 
 const apkFileName = computed(
   () => `grant-jizhang-${currentVersion.versionName}.apk`
@@ -265,117 +228,10 @@ const apkFileName = computed(
 // APK 由 Nginx 同域 /apk/ 目录直出（与 H5 同域），出包就位后此链接即可下载
 const apkUrl = computed(() => `/apk/${apkFileName.value}`)
 
-// 关于页展示本机已安装的真实版本；最新版本号仅在更新入口/弹窗提示，避免安装失败后误导为「已是最新」
 const displayVersion = computed(() => `v${currentVersion.versionName}`)
-
-async function refreshVersion() {
-  try {
-    const latest = await fetchLatestVersion()
-    latestVersion.value = latest
-    updateAvailable.value = hasUpdate(latest, currentVersion)
-    // #ifdef APP-PLUS
-    if (updateAvailable.value && !updatePrompted) {
-      updatePrompted = true
-      promptUpdate()
-    }
-    // #endif
-  } catch (error) {
-    // 版本检测失败不阻塞使用，静默保持本地版本展示
-    console.warn('[version] 检测新版本失败', error)
-  }
-}
-
-function promptUpdate() {
-  const latest = latestVersion.value
-  if (!latest || !updateAvailable.value || installing.value) return
-  const notes = latest.releaseNotes || '发现新版本，建议更新后使用。'
-  const force = !!latest.forceUpdate
-  uni.showModal({
-    title: `发现新版本 v${latest.versionName}`,
-    content: force ? `${notes}\n（当前版本必须更新后才能继续使用）` : notes,
-    confirmText: '立即更新',
-    cancelText: force ? '' : '稍后',
-    showCancel: !force,
-    // 强更：点击遮罩 / 返回键关闭弹窗不生效，必须走更新流程
-    maskClose: false,
-    success: (res) => {
-      if (res.confirm) {
-        startUpdate()
-      } else if (force) {
-        // 强更状态下尝试取消：重新弹出更新框，不允许跳过
-        promptUpdate()
-      }
-    },
-  })
-}
-
-async function startUpdate() {
-  const latest = latestVersion.value
-  if (!latest?.apkUrl) return
-  installing.value = true
-  let waitingBox = null
-  // #ifdef APP-PLUS
-  if (plus.nativeUI) waitingBox = plus.nativeUI.showWaiting('准备下载…')
-  // #endif
-  let lastPercent = -1
-  try {
-    await downloadAndInstallApk(latest.apkUrl, (ratio) => {
-      // 仅在整数百分比变化时更新标题，避免高频刷新造成闪烁
-      const percent = Math.round(ratio * 100)
-      if (percent === lastPercent) return
-      lastPercent = percent
-      // #ifdef APP-PLUS
-      if (waitingBox) waitingBox.setTitle(`下载中 ${percent}%`)
-      // #endif
-    })
-  } catch (error) {
-    // #ifdef APP-PLUS
-    offerBrowserDownload(latest.apkUrl, error.message)
-    // #endif
-    // #ifndef APP-PLUS
-    uni.showToast({ title: error.message || '更新失败，请稍后重试', icon: 'none' })
-    // #endif
-  } finally {
-    // #ifdef APP-PLUS
-    if (waitingBox) {
-      waitingBox.close()
-      waitingBox = null
-    }
-    // #endif
-    installing.value = false
-  }
-}
-
-// App 内下载器失效时的兜底：用系统浏览器打开 APK 链接，走浏览器下载与安装
-function offerBrowserDownload(apkUrl, message) {
-  if (!apkUrl || typeof plus === 'undefined' || !plus.runtime) return
-  const latest = latestVersion.value
-  const force = !!latest?.forceUpdate
-  uni.showModal({
-    title: '应用内下载未能完成',
-    content: `${message || '更新包下载失败'}。是否改用手机浏览器下载安装？`,
-    confirmText: '浏览器下载',
-    cancelText: force ? '' : '取消',
-    showCancel: !force,
-    maskClose: false,
-    success: (res) => {
-      if (res.confirm) {
-        plus.runtime.openURL(apkUrl)
-      } else if (force) {
-        // 强更：兜底弹窗也不允许跳过，重新提示浏览器下载
-        offerBrowserDownload(apkUrl, message)
-      }
-    },
-  })
-}
-
-onShow(() => {
-  refreshVersion()
-})
 
 onPullDownRefresh(async () => {
   await refreshFromCloud()
-  await refreshVersion()
   uni.stopPullDownRefresh()
 })
 
@@ -411,22 +267,6 @@ function openStatistic(target) {
       scrollTarget.value = 'accounts-section'
     })
   }
-}
-
-function openEdit() {
-  nicknameInput.value = store.profile.nickname || ''
-  showEdit.value = true
-}
-
-function saveNickname() {
-  const name = nicknameInput.value.trim()
-  if (!name) {
-    uni.showToast({ title: '昵称不能为空', icon: 'none' })
-    return
-  }
-  setProfile({ nickname: name })
-  showEdit.value = false
-  uni.showToast({ title: '已保存', icon: 'success' })
 }
 
 function openAccount(id) {
@@ -499,11 +339,6 @@ function goNotes() {
 }
 
 function logout() {
-  // 强更且有新版本时，不允许退出登录跳过更新，必须先完成升级
-  if (latestVersion.value?.forceUpdate && updateAvailable.value) {
-    uni.showToast({ title: '请先更新到最新版本', icon: 'none' })
-    return
-  }
   uni.showModal({
     title: '退出登录',
     content: '退出后可登录其他账号；当前账号数据会保留。',

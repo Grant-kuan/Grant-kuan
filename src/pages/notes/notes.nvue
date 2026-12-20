@@ -1,0 +1,812 @@
+<template>
+  <view class="notes-page">
+    <!-- 导航占位 + 固定导航（带返回） -->
+    <view class="nav-placeholder" :style="{ height: navBarTotalHeight + 'px' }"></view>
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <view class="nav-side nav-left" @click="onBack">
+          <text class="nav-back">‹</text>
+        </view>
+        <view class="nav-title-wrap">
+          <text class="nav-title">记事本</text>
+        </view>
+        <view class="nav-side nav-right"></view>
+      </view>
+    </view>
+
+    <!-- 搜索 + 分类筛选 -->
+    <view class="toolbar">
+      <view class="search-box">
+        <text class="search-icon">🔍</text>
+        <input
+          class="search-input"
+          v-model="keyword"
+          placeholder="搜索标题或正文"
+          placeholder-class="search-placeholder"
+          confirm-type="search"
+        />
+        <text v-if="keyword" class="search-clear" @click="keyword = ''">×</text>
+      </view>
+
+      <view class="cat-list">
+        <view :class="['cat-chip', { 'is-active': activeCategory === 'all' }]" @click="activeCategory = 'all'">
+          <text :class="['cat-chip__icon']">🗂️</text>
+          <text :class="['cat-chip__text', { 'is-active': activeCategory === 'all' }]">全部</text>
+        </view>
+        <view
+          v-for="cat in store.noteCategories"
+          :key="cat.id"
+          :class="['cat-chip', { 'is-active': activeCategory === cat.id }]"
+          @click="activeCategory = cat.id"
+        >
+          <text class="cat-chip__icon">{{ cat.icon }}</text>
+          <text :class="['cat-chip__text', { 'is-active': activeCategory === cat.id }]">{{ cat.name }}</text>
+        </view>
+        <view class="cat-chip cat-chip--manage" @click="openCategoryDialog">
+          <text class="cat-chip__icon">⚙️</text>
+          <text class="cat-chip__text">管理</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 笔记列表 -->
+    <view class="notes-body" :style="{ paddingBottom: 180 + safeAreaBottom + 'px' }">
+      <view v-if="filteredNotes.length === 0" class="empty">
+        <text class="empty__icon">{{ keyword ? '🔍' : '📝' }}</text>
+        <text class="empty__title">{{ keyword ? '没有找到相关记事' : '还没有记事' }}</text>
+        <text class="empty__desc">{{ keyword ? '换个关键词试试，或清除搜索条件' : '记录灵感、待办和生活点滴' }}</text>
+        <view class="empty__btn" @click="onEmptyAction">
+          <text class="empty__btn-text">{{ keyword ? '清除搜索' : '写第一条' }}</text>
+        </view>
+      </view>
+
+      <template v-else>
+        <!-- 置顶分组 -->
+        <view v-if="pinnedNotes.length" class="group">
+          <view class="group-head">
+            <text class="group-title">📌 置顶</text>
+            <text class="group-count">{{ pinnedNotes.length }}</text>
+          </view>
+          <view class="note-list">
+            <view
+              v-for="note in pinnedNotes"
+              :key="note.id"
+              class="note-card"
+              :style="cardStyle(note)"
+              @click="goEdit(note.id)"
+              @longpress="onLongPress(note)"
+            >
+              <view class="note-card__top">
+                <view class="note-tag">
+                  <text class="note-tag__icon">{{ note.categoryIcon }}</text>
+                  <text class="note-tag__name">{{ note.categoryName }}</text>
+                </view>
+                <text class="note-pin is-pinned" @click.stop="onTogglePin(note)">📌</text>
+              </view>
+              <text v-if="note.title" class="note-title" lines="1">{{ note.title }}</text>
+              <text v-if="note.content" class="note-content" lines="3">{{ note.content }}</text>
+              <view class="note-card__foot">
+                <text class="note-time">{{ noteTime(note.updatedAt) }}</text>
+                <text v-if="note.remindAt" class="note-remind">🔔 {{ remindLabel(note.remindAt) }}</text>
+                <text class="note-edit">编辑 ›</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 普通分组 -->
+        <view v-if="normalNotes.length" class="group">
+          <view v-if="pinnedNotes.length" class="group-head">
+            <text class="group-title">其他记事</text>
+            <text class="group-count">{{ normalNotes.length }}</text>
+          </view>
+          <view class="note-list">
+            <view
+              v-for="note in normalNotes"
+              :key="note.id"
+              class="note-card"
+              :style="cardStyle(note)"
+              @click="goEdit(note.id)"
+              @longpress="onLongPress(note)"
+            >
+              <view class="note-card__top">
+                <view class="note-tag">
+                  <text class="note-tag__icon">{{ note.categoryIcon }}</text>
+                  <text class="note-tag__name">{{ note.categoryName }}</text>
+                </view>
+                <text class="note-pin" @click.stop="onTogglePin(note)">📌</text>
+              </view>
+              <text v-if="note.title" class="note-title" lines="1">{{ note.title }}</text>
+              <text v-if="note.content" class="note-content" lines="3">{{ note.content }}</text>
+              <view class="note-card__foot">
+                <text class="note-time">{{ noteTime(note.updatedAt) }}</text>
+                <text v-if="note.remindAt" class="note-remind">🔔 {{ remindLabel(note.remindAt) }}</text>
+                <text class="note-edit">编辑 ›</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </template>
+    </view>
+
+    <!-- 新建悬浮按钮 -->
+    <view class="fab" :style="{ bottom: 40 + safeAreaBottom + 'px' }" @click="goCreate">
+      <text class="fab__icon">＋</text>
+    </view>
+
+    <!-- 分类管理弹窗 -->
+    <view v-if="showCategoryDialog" class="modal-mask" @click="showCategoryDialog = false">
+      <view class="modal" @click.stop>
+        <view class="modal-head">
+          <text class="modal-title">笔记分类管理</text>
+          <text class="modal-close" @click="showCategoryDialog = false">×</text>
+        </view>
+
+        <scroll-view class="cat-manage-list" scroll-y>
+          <view v-for="cat in store.noteCategories" :key="cat.id" class="cat-manage-row">
+            <text class="cat-manage-icon">{{ cat.icon }}</text>
+            <text class="cat-manage-name">{{ cat.name }}</text>
+            <view class="cat-manage-del" @click="removeCategory(cat)">
+              <text class="cat-manage-del__text">🗑</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <text class="modal-label">新增分类</text>
+        <input
+          v-model="newCat.name"
+          class="modal-input"
+          maxlength="8"
+          placeholder="例如：旅行、读书、健身"
+          placeholder-class="modal-placeholder"
+        />
+
+        <text class="modal-label">选择图标</text>
+        <view class="emoji-grid">
+          <view
+            v-for="icon in emojiOptions"
+            :key="icon"
+            :class="['emoji-item', { 'is-active': newCat.icon === icon }]"
+            @click="newCat.icon = icon"
+          >
+            <text class="emoji-item__text">{{ icon }}</text>
+          </view>
+        </view>
+
+        <view class="modal-actions">
+          <view class="modal-btn modal-btn--ghost" @click="showCategoryDialog = false">
+            <text class="modal-btn-text modal-btn-text--ghost">关闭</text>
+          </view>
+          <view class="modal-btn modal-btn--primary" @click="saveCategory">
+            <text class="modal-btn-text modal-btn-text--primary">添加</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { onPullDownRefresh } from '@dcloudio/uni-app'
+import {
+  store,
+  queryNotes,
+  toggleNotePin,
+  deleteNote,
+  addNoteCategory,
+  deleteNoteCategory,
+  noteColorBg,
+  noteColorBorder,
+  refreshFromCloud,
+} from '@/utils/store.js'
+import { noteTime, remindLabel } from '@/utils/format.js'
+import { homeUrl } from '@/utils/route.js'
+import {
+  safeAreaBottom,
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+} from '@/utils/system.js'
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  uni.stopPullDownRefresh()
+})
+
+const keyword = ref('')
+const activeCategory = ref('all')
+const showCategoryDialog = ref(false)
+const newCat = reactive({ name: '', icon: '📝' })
+
+const emojiOptions = [
+  '💼', '🏠', '📚', '💡', '📝', '🎯', '🎨', '🎵',
+  '✈️', '🍜', '🛍️', '🏋️', '🐱', '🌸', '🎬', '☕',
+  '💻', '🎁', '💰', '🏆',
+]
+
+const filteredNotes = computed(() =>
+  queryNotes({ keyword: keyword.value, categoryId: activeCategory.value }),
+)
+const pinnedNotes = computed(() => filteredNotes.value.filter((note) => note.pinned))
+const normalNotes = computed(() => filteredNotes.value.filter((note) => !note.pinned))
+
+function cardStyle(note) {
+  return {
+    backgroundColor: noteColorBg(note.color),
+    borderColor: noteColorBorder(note.color),
+  }
+}
+
+function onEmptyAction() {
+  if (keyword.value) {
+    keyword.value = ''
+  } else {
+    goCreate()
+  }
+}
+
+function goCreate() {
+  uni.navigateTo({ url: '/pages/notes/edit' })
+}
+
+function goEdit(id) {
+  uni.navigateTo({ url: `/pages/notes/edit?id=${id}` })
+}
+
+function onTogglePin(note) {
+  const result = toggleNotePin(note.id)
+  uni.showToast({ title: result.message, icon: 'none' })
+}
+
+function onLongPress(note) {
+  uni.showActionSheet({
+    itemList: [note.pinned ? '取消置顶' : '置顶', '删除记事'],
+    success: (res) => {
+      if (res.tapIndex === 0) onTogglePin(note)
+      if (res.tapIndex === 1) confirmDelete(note)
+    },
+  })
+}
+
+function confirmDelete(note) {
+  uni.showModal({
+    title: '删除记事',
+    content: `确定删除「${note.title || '未命名记事'}」吗？删除后不可恢复。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (res) => {
+      if (!res.confirm) return
+      const result = deleteNote(note.id)
+      uni.showToast({ title: result.message, icon: 'none' })
+    },
+  })
+}
+
+function openCategoryDialog() {
+  newCat.name = ''
+  newCat.icon = '📝'
+  showCategoryDialog.value = true
+}
+
+function saveCategory() {
+  const result = addNoteCategory({ name: newCat.name, icon: newCat.icon })
+  uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+  if (result.ok) {
+    newCat.name = ''
+    newCat.icon = '📝'
+    showCategoryDialog.value = false
+  }
+}
+
+function removeCategory(cat) {
+  uni.showModal({
+    title: '删除分类',
+    content: `确定删除「${cat.name}」吗？该分类下的记事会保留。`,
+    confirmText: '删除',
+    confirmColor: '#f5483b',
+    success: (res) => {
+      if (!res.confirm) return
+      const result = deleteNoteCategory(cat.id)
+      uni.showToast({ title: result.message, icon: 'none' })
+      if (activeCategory.value === cat.id) activeCategory.value = 'all'
+    },
+  })
+}
+
+function onBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) {
+    uni.navigateBack({ delta: 1 })
+  } else {
+    uni.reLaunch({ url: homeUrl() })
+  }
+}
+</script>
+
+<style scoped>
+.notes-page {
+  flex: 1;
+  background-color: #f5f6f8;
+}
+
+/* ===== 导航 ===== */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+}
+
+.nav-side {
+  width: 120rpx;
+  align-items: center;
+}
+
+.nav-left {
+  padding-left: 24rpx;
+  align-items: flex-start;
+}
+
+.nav-right {
+  padding-right: 24rpx;
+}
+
+.nav-back {
+  color: #1d2b40;
+  font-size: 44rpx;
+}
+
+.nav-title-wrap {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+/* ===== 搜索与筛选 ===== */
+.toolbar {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-top: 16rpx;
+}
+
+.search-box {
+  flex-direction: row;
+  align-items: center;
+  height: 80rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+}
+
+.search-icon {
+  font-size: 28rpx;
+  margin-right: 14rpx;
+}
+
+.search-input {
+  flex: 1;
+  height: 80rpx;
+  color: #1d2b40;
+  font-size: 27rpx;
+}
+
+.search-placeholder {
+  color: #b6bdc9;
+}
+
+.search-clear {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 22rpx;
+  background-color: #d8dde6;
+  color: #ffffff;
+  font-size: 30rpx;
+  text-align: center;
+}
+
+.cat-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding-top: 4rpx;
+  padding-bottom: 12rpx;
+}
+
+.cat-chip {
+  flex-direction: row;
+  align-items: center;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  padding-top: 14rpx;
+  padding-bottom: 14rpx;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8ebf0;
+  margin-right: 14rpx;
+  margin-bottom: 14rpx;
+}
+
+.cat-chip__icon {
+  font-size: 26rpx;
+  margin-right: 8rpx;
+}
+
+.cat-chip__text {
+  color: #5b6678;
+  font-size: 25rpx;
+}
+
+.cat-chip.is-active {
+  background-color: #e8f0ff;
+  border-color: #4b79ff;
+}
+
+.cat-chip__text.is-active {
+  color: #4b79ff;
+  font-weight: 700;
+}
+
+.cat-chip--manage {
+  border-style: dashed;
+}
+
+/* ===== 分组与卡片 ===== */
+.notes-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+}
+
+.group-head {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 28rpx;
+  margin-bottom: 16rpx;
+  margin-left: 8rpx;
+  margin-right: 8rpx;
+}
+
+.group-title {
+  color: #5b6678;
+  font-size: 26rpx;
+  font-weight: 700;
+  margin-right: 12rpx;
+}
+
+.group-count {
+  min-width: 36rpx;
+  height: 36rpx;
+  padding-left: 10rpx;
+  padding-right: 10rpx;
+  border-radius: 999rpx;
+  background-color: #e8ebf0;
+  color: #98a1af;
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.note-list {
+  flex-direction: column;
+}
+
+.note-card {
+  margin-bottom: 20rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 26rpx;
+  padding-bottom: 22rpx;
+  border-radius: 28rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  background-color: #ffffff;
+}
+
+.note-card__top {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.note-tag {
+  flex-direction: row;
+  align-items: center;
+}
+
+.note-tag__icon {
+  font-size: 24rpx;
+  margin-right: 8rpx;
+}
+
+.note-tag__name {
+  color: #8a94a6;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.note-pin {
+  font-size: 30rpx;
+  opacity: 0.32;
+  padding: 4rpx;
+}
+
+.note-pin.is-pinned {
+  opacity: 1;
+}
+
+.note-title {
+  margin-top: 12rpx;
+  color: #1d2b40;
+  font-size: 31rpx;
+  font-weight: 700;
+}
+
+.note-content {
+  margin-top: 10rpx;
+  color: #5b6678;
+  font-size: 26rpx;
+}
+
+.note-card__foot {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18rpx;
+}
+
+.note-time {
+  color: #a0a8b5;
+  font-size: 22rpx;
+}
+
+.note-remind {
+  color: #f07850;
+  font-size: 22rpx;
+  margin-left: 16rpx;
+}
+
+.note-edit {
+  color: #4b79ff;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+/* ===== 空态 ===== */
+.empty {
+  margin-top: 120rpx;
+  align-items: center;
+}
+
+.empty__icon {
+  font-size: 88rpx;
+  margin-bottom: 24rpx;
+}
+
+.empty__title {
+  color: #5b6678;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.empty__desc {
+  margin-top: 12rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+}
+
+.empty__btn {
+  margin-top: 32rpx;
+  padding-left: 56rpx;
+  padding-right: 56rpx;
+  height: 80rpx;
+  border-radius: 8px;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty__btn-text {
+  color: #ffffff;
+  font-size: 28rpx;
+}
+
+/* ===== 悬浮按钮 ===== */
+.fab {
+  position: fixed;
+  right: 36rpx;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 54rpx;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.fab__icon {
+  color: #ffffff;
+  font-size: 60rpx;
+  font-weight: 300;
+}
+
+/* ===== 弹窗 ===== */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(20, 29, 45, 0.45);
+  align-items: center;
+  justify-content: center;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+
+.modal {
+  width: 620rpx;
+  background-color: #ffffff;
+  border-radius: 30rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 36rpx;
+  padding-bottom: 36rpx;
+}
+
+.modal-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.modal-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.modal-close {
+  color: #8d97a6;
+  font-size: 52rpx;
+}
+
+.cat-manage-list {
+  height: 340rpx;
+  margin-bottom: 8rpx;
+}
+
+.cat-manage-row {
+  flex-direction: row;
+  align-items: center;
+  height: 88rpx;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f2f6;
+}
+
+.cat-manage-icon {
+  font-size: 34rpx;
+  margin-right: 16rpx;
+}
+
+.cat-manage-name {
+  flex: 1;
+  color: #29394f;
+  font-size: 28rpx;
+}
+
+.cat-manage-del {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 30rpx;
+  background-color: #f6f8fb;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-manage-del__text {
+  font-size: 28rpx;
+}
+
+.modal-label {
+  margin-top: 20rpx;
+  margin-bottom: 14rpx;
+  color: #5b6678;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.modal-input {
+  width: 556rpx;
+  height: 88rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  border-radius: 16rpx;
+  background-color: #f6f8fb;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8ebf0;
+  color: #1d2b40;
+  font-size: 28rpx;
+}
+
+.modal-placeholder {
+  color: #b6bdc9;
+}
+
+.emoji-grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.emoji-item {
+  width: 72rpx;
+  height: 78rpx;
+  margin-right: 14rpx;
+  margin-bottom: 14rpx;
+  border-radius: 18rpx;
+  background-color: #f6f8fb;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: transparent;
+  align-items: center;
+  justify-content: center;
+}
+
+.emoji-item.is-active {
+  border-color: #4b79ff;
+  background-color: #e8f0ff;
+}
+
+.emoji-item__text {
+  font-size: 40rpx;
+}
+
+.modal-actions {
+  margin-top: 28rpx;
+  flex-direction: row;
+}
+
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 16rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-btn--ghost {
+  background-color: #f1f3f7;
+  margin-right: 18rpx;
+}
+
+.modal-btn--primary {
+  background-color: #4b79ff;
+}
+
+.modal-btn-text {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.modal-btn-text--ghost {
+  color: #5b6678;
+}
+
+.modal-btn-text--primary {
+  color: #ffffff;
+}
+</style>

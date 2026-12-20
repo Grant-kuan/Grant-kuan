@@ -47,12 +47,6 @@
   font-size: calc(30rpx + 3px);
 }
 
-.cat-scroll {
-  margin-top: 20rpx;
-  width: 100%;
-  white-space: normal;
-}
-
 .cat-list {
   display: flex;
   flex-wrap: wrap;
@@ -201,6 +195,12 @@
 .note-time {
   color: #a0a8b5;
   font-size: calc(22rpx + 3px);
+}
+
+.note-remind {
+  color: #f07850;
+  font-size: calc(22rpx + 3px);
+  margin-left: 16rpx;
 }
 
 .note-edit {

@@ -1,0 +1,111 @@
+<template>
+  <view class="welcome-page">
+    <view class="welcome-content">
+      <view class="welcome-copy">
+        <view class="welcome-kicker">
+          <text class="welcome-kicker__text">WELCOME</text>
+        </view>
+        <text class="welcome-title">欢迎来到记账本</text>
+        <text class="welcome-desc">记录每一笔收支，整理生活中的每一个想法。</text>
+      </view>
+
+      <view class="welcome-actions">
+        <view class="welcome-button" @click="enterAuth">
+          <text class="welcome-button__text">欢迎使用！</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { onMounted } from 'vue'
+import { auth } from '@/utils/auth.js'
+import { homeUrl } from '@/utils/route.js'
+
+// 已保持登录（刷新 / 重进恢复了会话）时，直接进入应用，不再停留欢迎页。
+onMounted(() => {
+  if (auth.currentUser) {
+    uni.reLaunch({ url: homeUrl() })
+  }
+})
+
+function enterAuth() {
+  uni.reLaunch({ url: '/pages/auth/auth' })
+}
+</script>
+
+<style scoped>
+.welcome-page {
+  flex: 1;
+  background-color: #304f9d;
+}
+
+.welcome-content {
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-left: 56rpx;
+  padding-right: 56rpx;
+  padding-top: 120rpx;
+  padding-bottom: 72rpx;
+}
+
+.welcome-copy {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.welcome-kicker {
+  padding-left: 18rpx;
+  padding-right: 18rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.68);
+  border-radius: 999rpx;
+}
+
+.welcome-kicker__text {
+  color: #ffffff;
+  font-size: 22rpx;
+  letter-spacing: 4rpx;
+}
+
+.welcome-title {
+  margin-top: 34rpx;
+  color: #ffffff;
+  font-size: 58rpx;
+  font-weight: 700;
+}
+
+.welcome-desc {
+  margin-top: 22rpx;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 28rpx;
+}
+
+.welcome-actions {
+  flex-direction: column;
+  align-items: center;
+}
+
+.welcome-button {
+  width: 100%;
+  height: 96rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.82);
+  border-radius: 24rpx;
+  background-color: rgba(255, 255, 255, 0.16);
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-button__text {
+  color: #ffffff;
+  font-size: 39rpx;
+  font-weight: 700;
+}
+</style>

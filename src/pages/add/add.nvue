@@ -1,0 +1,648 @@
+<template>
+  <view class="add-page">
+    <!-- 导航占位 + 固定导航（带返回） -->
+    <view class="nav-placeholder" :style="{ height: navBarTotalHeight + 'px' }"></view>
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <view class="nav-side nav-left" @click="onBack">
+          <text class="nav-back">‹</text>
+        </view>
+        <view class="nav-title-wrap">
+          <text class="nav-title">记一笔</text>
+        </view>
+        <view class="nav-side nav-right"></view>
+      </view>
+    </view>
+
+    <view
+      class="add-body"
+      :style="{ paddingBottom: 180 + safeAreaBottom + 'px' }"
+      @click="closeDropdown"
+    >
+      <!-- 收支类型切换 -->
+      <view class="type-tabs">
+        <view :class="['type-tab', { 'is-active': form.type === 'expense' }]" @click="switchType('expense')">
+          <text :class="['type-tab__text', { 'is-active': form.type === 'expense' }]">支出</text>
+        </view>
+        <view :class="['type-tab', { 'is-active': form.type === 'income' }]" @click="switchType('income')">
+          <text :class="['type-tab__text', { 'is-active': form.type === 'income' }]">收入</text>
+        </view>
+      </view>
+
+      <!-- 金额输入 -->
+      <view class="amount-card">
+        <text class="amount-symbol">¥</text>
+        <input
+          class="amount-input"
+          type="digit"
+          :value="form.amount"
+          placeholder="0.00"
+          placeholder-class="amount-placeholder"
+          focus
+          @input="onAmountInput"
+        />
+      </view>
+
+      <!-- 分类网格 -->
+      <view class="block">
+        <view class="block-title">
+          <text class="block-title__text">分类</text>
+          <text class="required-mark">*</text>
+        </view>
+        <view class="select-group">
+          <view class="select-control" @click.stop="toggleDropdown('category')">
+            <view class="select-value">
+              <text class="select-icon">{{ selectedCategory?.icon || '📦' }}</text>
+              <text class="select-name">{{ selectedCategory?.name || '请选择分类' }}</text>
+            </view>
+            <text :class="['select-arrow', { 'is-open': activeDropdown === 'category' }]">⌄</text>
+          </view>
+          <view
+            v-if="activeDropdown === 'category'"
+            class="select-options"
+            @click.stop
+          >
+            <view
+              v-for="category in currentCategories"
+              :key="category.id"
+              :class="['select-option', { 'is-active': form.categoryId === category.id }]"
+              @click="selectCategory(category.id)"
+            >
+              <view class="select-value">
+                <text class="select-icon">{{ category.icon }}</text>
+                <text class="select-name">{{ category.name }}</text>
+              </view>
+              <text v-if="form.categoryId === category.id" class="select-check">✓</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 账户选择 -->
+      <view class="block">
+        <view class="block-title">
+          <text class="block-title__text">账户</text>
+          <text class="required-mark">*</text>
+        </view>
+        <view class="select-group">
+          <view class="select-control" @click.stop="toggleDropdown('account')">
+            <view class="select-value">
+              <text class="select-icon">{{ selectedAccount?.icon || '💰' }}</text>
+              <text class="select-name">{{ selectedAccount?.name || '请选择账户' }}</text>
+            </view>
+            <text :class="['select-arrow', { 'is-open': activeDropdown === 'account' }]">⌄</text>
+          </view>
+          <view
+            v-if="activeDropdown === 'account'"
+            class="select-options"
+            @click.stop
+          >
+            <view
+              v-for="account in store.accounts"
+              :key="account.id"
+              :class="['select-option', { 'is-active': form.accountId === account.id }]"
+              @click="selectAccount(account.id)"
+            >
+              <view class="select-value">
+                <text class="select-icon">{{ account.icon }}</text>
+                <text class="select-name">{{ account.name }}</text>
+              </view>
+              <text v-if="form.accountId === account.id" class="select-check">✓</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 日期 + 备注 -->
+      <view class="form-card">
+        <picker mode="date" :value="form.date" :end="today" @change="onDateChange">
+          <view class="form-row">
+            <text class="form-row__label">日期</text>
+            <view class="form-row__value">
+              <text class="form-row__date">{{ form.date }}</text>
+              <text class="form-row__arrow">›</text>
+            </view>
+          </view>
+        </picker>
+        <view class="form-row form-row--barcode">
+          <text class="form-row__label">商品号</text>
+          <input
+            v-model="form.barcode"
+            class="form-row__input form-row__input--barcode"
+            maxlength="32"
+            placeholder="扫码或输入条码"
+            placeholder-class="note-placeholder"
+            @input="onBarcodeInput"
+          />
+          <!-- #ifndef H5 -->
+          <view class="scan-btn" @click="scanBarcode">
+            <text class="scan-btn__text">▣</text>
+          </view>
+          <!-- #endif -->
+        </view>
+        <view class="form-row form-row--note">
+          <text class="form-row__label">备注</text>
+          <input
+            v-model="form.note"
+            class="form-row__input"
+            maxlength="60"
+            placeholder="添加备注（选填）"
+            placeholder-class="note-placeholder"
+          />
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部保存栏 -->
+    <view class="save-bar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
+      <view class="save-btn" @click="save">
+        <text class="save-btn__text">保存账单</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { reactive, computed, ref } from 'vue'
+import { store, addRecord } from '@/utils/store.js'
+import { toDateStr } from '@/utils/format.js'
+import { homeUrl } from '@/utils/route.js'
+import {
+  safeAreaBottom,
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+  requestCameraPermission,
+} from '@/utils/system.js'
+
+const today = toDateStr()
+
+const form = reactive({
+  type: 'expense',
+  amount: '',
+  categoryId: '',
+  accountId: '',
+  date: today,
+  note: '',
+  barcode: '',
+})
+
+const expenseCategories = computed(() => store.categories.filter((c) => c.type === 'expense'))
+const incomeCategories = computed(() => store.categories.filter((c) => c.type === 'income'))
+const currentCategories = computed(() =>
+  form.type === 'expense' ? expenseCategories.value : incomeCategories.value,
+)
+const selectedCategory = computed(() =>
+  currentCategories.value.find((category) => category.id === form.categoryId),
+)
+const selectedAccount = computed(() =>
+  store.accounts.find((account) => account.id === form.accountId),
+)
+const activeDropdown = ref('')
+
+function switchType(type) {
+  form.type = type
+  closeDropdown()
+  const list = type === 'expense' ? expenseCategories.value : incomeCategories.value
+  if (!list.some((c) => c.id === form.categoryId)) {
+    form.categoryId = ''
+  }
+}
+
+function toggleDropdown(target) {
+  const hasOptions = target === 'category'
+    ? currentCategories.value.length > 0
+    : store.accounts.length > 0
+  if (!hasOptions) return
+  activeDropdown.value = activeDropdown.value === target ? '' : target
+}
+
+function closeDropdown() {
+  activeDropdown.value = ''
+}
+
+function selectCategory(id) {
+  form.categoryId = id
+  closeDropdown()
+}
+
+function selectAccount(id) {
+  form.accountId = id
+  closeDropdown()
+}
+
+function onAmountInput(event) {
+  let value = String(event.detail.value || '')
+  value = value.replace(/[^\d.]/g, '')
+  const parts = value.split('.')
+  if (parts.length > 2) {
+    value = `${parts[0]}.${parts.slice(1).join('')}`
+  }
+  const dotIndex = value.indexOf('.')
+  if (dotIndex !== -1 && value.length - dotIndex - 1 > 2) {
+    value = value.slice(0, dotIndex + 3)
+  }
+  form.amount = value
+}
+
+function onDateChange(event) {
+  form.date = event.detail.value
+}
+
+function onBarcodeInput(event) {
+  form.barcode = String(event.detail.value || '').replace(/\s+/g, '')
+}
+
+function scanBarcode() {
+  // #ifndef H5
+  requestCameraPermission().then((granted) => {
+    if (!granted) {
+      uni.showModal({
+        title: '未获得相机权限',
+        content: '扫码需要使用相机，请在系统设置中允许记账本使用相机后重试。',
+        confirmText: '去设置',
+        success: (modal) => {
+          if (modal.confirm) openAppSettings()
+        },
+      })
+      return
+    }
+    uni.scanCode({
+      onlyFromCamera: false,
+      scanType: ['barCode'],
+      success: (res) => {
+        const code = String(res.result || '').trim()
+        if (code) form.barcode = code
+      },
+      fail: (err) => {
+        const msg = String((err && err.errMsg) || '').toLowerCase()
+        const noPermission = /authorize|permission|auth|camera|denied/.test(msg)
+        uni.showToast({
+          title: noPermission ? '未获得相机权限' : '扫码已取消',
+          icon: 'none',
+        })
+      },
+    })
+  })
+  // #endif
+}
+
+function openAppSettings() {
+  // #ifdef APP-PLUS
+  try {
+    const main = plus.android.runtimeMainActivity()
+    const intent = plus.android.newObject(
+      'android.content.Intent',
+      main,
+      'android.settings.APPLICATION_DETAILS_SETTINGS',
+    )
+    const Uri = plus.android.importClass('android.net.Uri')
+    intent.setData(Uri.fromParts('package', main.getPackageName(), null))
+    main.startActivity(intent)
+  } catch (error) {
+    // 跳转设置失败时忽略，用户可手动到系统设置开启
+  }
+  // #endif
+}
+
+function save() {
+  const result = addRecord({ ...form })
+  if (!result.ok) {
+    uni.showToast({ title: result.message, icon: 'none' })
+    return
+  }
+  uni.showToast({ title: '记账成功', icon: 'success' })
+  setTimeout(() => {
+    uni.navigateBack({
+      delta: 1,
+      fail: () => uni.reLaunch({ url: homeUrl() }),
+    })
+  }, 600)
+}
+
+function onBack() {
+  uni.navigateBack({
+    delta: 1,
+    fail: () => uni.reLaunch({ url: homeUrl() }),
+  })
+}
+</script>
+
+<style scoped>
+.add-page {
+  flex: 1;
+  background-color: #f5f6f8;
+}
+
+/* ===== 导航 ===== */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+}
+
+.nav-side {
+  width: 120rpx;
+  align-items: center;
+}
+
+.nav-left {
+  padding-left: 24rpx;
+  align-items: flex-start;
+}
+
+.nav-right {
+  padding-right: 24rpx;
+}
+
+.nav-back {
+  color: #1d2b40;
+  font-size: 44rpx;
+}
+
+.nav-title-wrap {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.add-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+}
+
+/* ===== 类型切换 ===== */
+.type-tabs {
+  margin-top: 20rpx;
+  flex-direction: row;
+  height: 88rpx;
+  padding: 8rpx;
+  border-radius: 22rpx;
+  background-color: #eceff4;
+}
+
+.type-tab {
+  flex: 1;
+  border-radius: 16rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.type-tab.is-active {
+  background-color: #ffffff;
+}
+
+.type-tab__text {
+  color: #7d8796;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.type-tab__text.is-active {
+  color: #4b79ff;
+}
+
+/* ===== 金额输入 ===== */
+.amount-card {
+  margin-top: 24rpx;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 36rpx;
+  padding-bottom: 36rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+  flex-direction: row;
+  align-items: center;
+}
+
+.amount-symbol {
+  color: #1d2b40;
+  font-size: 48rpx;
+  font-weight: 700;
+  margin-right: 16rpx;
+}
+
+.amount-input {
+  flex: 1;
+  height: 80rpx;
+  color: #1d2b40;
+  font-size: 64rpx;
+  font-weight: 700;
+}
+
+.amount-placeholder {
+  color: #c4cad4;
+  font-weight: 600;
+}
+
+/* ===== 区块 ===== */
+.block {
+  margin-top: 32rpx;
+}
+
+.block-title {
+  flex-direction: row;
+  margin-left: 8rpx;
+  margin-right: 8rpx;
+  margin-bottom: 18rpx;
+}
+
+.block-title__text {
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.required-mark {
+  margin-left: 4rpx;
+  color: #f5483b;
+}
+
+/* ===== 下拉选择 ===== */
+.select-options {
+  margin-top: 8rpx;
+  padding: 8rpx;
+  border-radius: 20rpx;
+  background-color: #ffffff;
+}
+
+.select-option {
+  min-height: 80rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+  flex-direction: row;
+  align-items: center;
+  border-radius: 14rpx;
+}
+
+.select-option.is-active {
+  background-color: #e8f0ff;
+}
+
+.select-control {
+  min-height: 88rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  border-radius: 20rpx;
+  background-color: #ffffff;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.select-value {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+}
+
+.select-icon {
+  margin-right: 14rpx;
+  font-size: 34rpx;
+}
+
+.select-name {
+  color: #29394f;
+  font-size: 28rpx;
+}
+
+.select-arrow {
+  margin-left: 16rpx;
+  color: #98a1af;
+  font-size: 34rpx;
+}
+
+.select-check {
+  margin-left: 16rpx;
+  color: #4b79ff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+/* ===== 日期备注表单 ===== */
+.form-card {
+  margin-top: 28rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.form-row {
+  min-height: 104rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f2f6;
+}
+
+.form-row--note {
+  border-bottom-width: 0;
+}
+
+.form-row--barcode {
+  flex-direction: row;
+  align-items: center;
+}
+
+.form-row__label {
+  color: #1d2b40;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.form-row__value {
+  flex-direction: row;
+  align-items: center;
+}
+
+.form-row__date {
+  color: #5b6678;
+  font-size: 27rpx;
+}
+
+.form-row__arrow {
+  margin-left: 10rpx;
+  color: #b6bdc9;
+  font-size: 36rpx;
+}
+
+.form-row__input {
+  flex: 1;
+  margin-left: 24rpx;
+  text-align: right;
+  color: #1d2b40;
+  font-size: 27rpx;
+}
+
+.form-row__input--barcode {
+  margin-left: 16rpx;
+  text-align: left;
+}
+
+.note-placeholder {
+  color: #b6bdc9;
+}
+
+.scan-btn {
+  margin-left: 16rpx;
+  width: 64rpx;
+  height: 64rpx;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #98a1af;
+  border-radius: 10rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.scan-btn__text {
+  color: #98a1af;
+  font-size: 32rpx;
+}
+
+/* ===== 底部保存栏 ===== */
+.save-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 16rpx;
+  padding-bottom: 20rpx;
+  background-color: rgba(255, 255, 255, 0.96);
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #eef0f4;
+}
+
+.save-btn {
+  height: 92rpx;
+  border-radius: 999rpx;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.save-btn__text {
+  color: #ffffff;
+  font-size: 31rpx;
+  font-weight: 700;
+}
+</style>

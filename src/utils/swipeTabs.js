@@ -9,6 +9,11 @@
  *   （部分机型 touchend 事件对象缺少坐标，会导致手势失效）。
  * - 垂直主导的手势（滚动 / 下拉刷新）不触发切换。
  * - 一次手势只切换一次，切换后加锁，直到手指抬起才解锁。
+ * - nvue（weex 原生渲染）触摸坐标字段为 pageX/pageY/screenX/screenY，
+ *   不一定有 clientX/clientY；读取时做字段兼容。
+ * - 另挂 weex 原生 swipe 手势（@swipe，事件带 direction）作为兜底：
+ *   页面被自动嵌套 scroller 包裹、touchmove 被滚动容器消费时，
+ *   原生 swipe 识别器仍可触发切换。
  */
 
 const TABS = [
@@ -23,21 +28,37 @@ const SWIPE_THRESHOLD = 50
 /** 水平位移需明显大于垂直位移，避免和滚动 / 下拉刷新冲突 */
 const HORIZONTAL_RATIO = 1.1
 
+/** 兼容 weex / 小程序 / H5 多套触摸坐标字段 */
+function pickPoint(event) {
+  const list = event && event.touches && event.touches.length
+    ? event.touches
+    : event && event.changedTouches && event.changedTouches.length
+      ? event.changedTouches
+      : null
+  const touch = list ? list[0] : event
+  const x = touch
+    ? touch.clientX ?? touch.pageX ?? touch.screenX ?? touch.x ?? 0
+    : 0
+  const y = touch
+    ? touch.clientY ?? touch.pageY ?? touch.screenY ?? touch.y ?? 0
+    : 0
+  return { x, y }
+}
+
+/** 根据当前页与滑动方向解析相邻 Tab 地址；无相邻页返回 null */
+function resolveTarget(currentKey, direction) {
+  const index = TABS.findIndex((tab) => tab.key === currentKey)
+  if (index < 0) return null
+  if (direction === 'left' && index < TABS.length - 1) return TABS[index + 1].url
+  if (direction === 'right' && index > 0) return TABS[index - 1].url
+  return null
+}
+
 export function useSwipeTabs(currentKey) {
   let startX = 0
   let startY = 0
   let tracking = false
   let switched = false
-
-  function pickPoint(event) {
-    const list = event && event.touches && event.touches.length
-      ? event.touches
-      : event && event.changedTouches && event.changedTouches.length
-        ? event.changedTouches
-        : null
-    const touch = list ? list[0] : event
-    return { x: touch && touch.clientX ? touch.clientX : 0, y: touch && touch.clientY ? touch.clientY : 0 }
-  }
 
   function onTouchStart(event) {
     const point = pickPoint(event)
@@ -58,17 +79,8 @@ export function useSwipeTabs(currentKey) {
 
     // #ifdef APP-PLUS
     switched = true
-    const index = TABS.findIndex((tab) => tab.key === currentKey)
-    if (index < 0) return
-
-    let targetUrl = null
-    if (dx < 0 && index < TABS.length - 1) {
-      // 左滑 → 下一页
-      targetUrl = TABS[index + 1].url
-    } else if (dx > 0 && index > 0) {
-      // 右滑 → 上一页
-      targetUrl = TABS[index - 1].url
-    }
+    const direction = dx < 0 ? 'left' : 'right'
+    const targetUrl = resolveTarget(currentKey, direction)
     if (targetUrl) uni.reLaunch({ url: targetUrl })
     // #endif
   }
@@ -78,5 +90,15 @@ export function useSwipeTabs(currentKey) {
     switched = false
   }
 
-  return { onTouchStart, onTouchMove, onTouchEnd }
+  /** weex 原生 swipe 手势兜底：事件对象带 direction（left/right/up/down） */
+  function onSwipe(event) {
+    const direction = event && event.direction
+    if (direction !== 'left' && direction !== 'right') return
+    // #ifdef APP-PLUS
+    const targetUrl = resolveTarget(currentKey, direction)
+    if (targetUrl) uni.reLaunch({ url: targetUrl })
+    // #endif
+  }
+
+  return { onTouchStart, onTouchMove, onTouchEnd, onSwipe }
 }

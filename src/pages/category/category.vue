@@ -22,7 +22,7 @@
       </view>
 
       <!-- 分类列表 -->
-      <view class="cat-card app-card">
+      <view v-if="list.length" class="cat-card app-card">
         <view
           v-for="category in list"
           :key="category.id"
@@ -34,7 +34,12 @@
           </view>
           <view class="cat-main">
             <text class="cat-name">{{ category.name }}</text>
-            <text class="cat-count">本月 {{ countOf(category.id) }} 笔</text>
+            <view class="cat-count-row">
+              <text class="cat-count">本月 {{ countOf(category.id) }} 笔</text>
+              <text :class="['cat-amount', category.type]">
+                {{ category.type === 'income' ? '+' : '-' }}¥{{ money(amountOf(category.id)) }}
+              </text>
+            </view>
           </view>
           <view class="cat-actions">
             <text class="cat-detail">明细 ›</text>
@@ -43,6 +48,9 @@
             </view>
           </view>
         </view>
+      </view>
+      <view v-else class="cat-empty">
+        <text class="cat-empty__text">当前{{ activeType === 'expense' ? '支出' : '收入' }}分类暂无账目记录</text>
       </view>
 
       <view class="tip">
@@ -96,7 +104,8 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, addCategory, deleteCategory, recordsOfMonth } from '@/utils/store.js'
+import { store, addCategory, deleteCategory, recordsOfMonth, categoryUsageCount } from '@/utils/store.js'
+import { money, round2 } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
 
 const activeType = ref('expense')
@@ -110,10 +119,24 @@ const emojiOptions = [
   '🏆', '🎵', '🐶', '🌸',
 ]
 
-const list = computed(() => store.categories.filter((c) => c.type === activeType.value))
+// 分类管理页只显示本月有账目记录的分类，本月无记录的隐藏（记一笔选择仍用全量分类）
+const list = computed(() =>
+  store.categories.filter(
+    (c) => c.type === activeType.value && countOf(c.id) > 0,
+  ),
+)
 
 function countOf(categoryId) {
   return recordsOfMonth(store.selectedMonth).filter((r) => r.categoryId === categoryId).length
+}
+
+/** 该分类本月金额合计（支出/收入均按正数汇总，颜色按类型区分）。 */
+function amountOf(categoryId) {
+  return round2(
+    recordsOfMonth(store.selectedMonth)
+      .filter((r) => r.categoryId === categoryId)
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0),
+  )
 }
 
 function openDialog() {
@@ -129,9 +152,14 @@ function save() {
 }
 
 function remove(category) {
+  const used = categoryUsageCount(category.id)
+  const content =
+    used > 0
+      ? `该分类下有 ${used} 笔历史记录，删除后账目会保留原分类名，仍要删除吗？`
+      : `确定删除「${category.name}」吗？历史账目会保留并显示原分类名。`
   uni.showModal({
-    title: '删除分类',
-    content: `确定删除「${category.name}」吗？历史账目会保留并显示原分类名。`,
+    title: used > 0 ? '删除使用中的分类' : '删除分类',
+    content,
     confirmText: '删除',
     confirmColor: '#f5483b',
     success: (res) => {

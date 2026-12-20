@@ -1,0 +1,621 @@
+<template>
+  <view class="budget-page">
+    <!-- 导航占位 + 固定导航（带返回） -->
+    <view class="nav-placeholder" :style="{ height: navBarTotalHeight + 'px' }"></view>
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <view class="nav-side nav-left" @click="onBack">
+          <text class="nav-back">‹</text>
+        </view>
+        <view class="nav-title-wrap">
+          <text class="nav-title">预算</text>
+        </view>
+        <view class="nav-side nav-right"></view>
+      </view>
+    </view>
+
+    <view class="budget-body">
+      <!-- 月份切换 -->
+      <view class="month-bar">
+        <picker mode="date" fields="month" :value="pickerMonth" @change="changeMonth">
+          <view class="month-picker">
+            <text class="month-picker__text">{{ monthText }}</text>
+            <text class="month-picker__arrow">▾</text>
+          </view>
+        </picker>
+        <view class="month-now" @click="backThisMonth">
+          <text class="month-now__text">回到本月</text>
+        </view>
+      </view>
+
+      <!-- 预算执行概览 -->
+      <view class="overview-card">
+        <view class="overview-main">
+          <view class="overview-left">
+            <text class="overview-label">已支出（元）</text>
+            <text class="overview-amount">¥{{ money(expense) }}</text>
+          </view>
+          <view class="overview-right">
+            <text class="overview-percent">{{ hasBudget ? percentText : '—' }}</text>
+            <text class="overview-percent-label">预算使用率</text>
+          </view>
+        </view>
+
+        <view class="progress-track">
+          <view :class="['progress-value', status]" :style="{ width: barWidth(progressWidth) }"></view>
+        </view>
+
+        <view class="overview-stats">
+          <view class="overview-stat">
+            <text class="overview-stat__label">预算总额</text>
+            <text class="overview-stat__value">{{ hasBudget ? '¥' + money(budget) : '未设置' }}</text>
+          </view>
+          <view class="overview-stat">
+            <text class="overview-stat__label">{{ isOver ? '已超支' : hasBudget ? '剩余可用' : '预算状态' }}</text>
+            <text :class="['overview-stat__value', { 'is-danger': isOver }]">
+              {{ isOver ? '¥' + money(overAmount) : hasBudget ? '¥' + money(remaining) : '待设置' }}
+            </text>
+          </view>
+        </view>
+
+        <view v-if="isOver" class="overview-alert">
+          <view class="overview-alert__icon"><text class="overview-alert__icon-text">!</text></view>
+          <text class="overview-alert__text">支出已超出预算 ¥{{ money(overAmount) }}，请注意控制开销</text>
+        </view>
+        <view v-else-if="!hasBudget" class="overview-tip">
+          <text class="overview-tip__text">尚未设置{{ monthText }}预算，在下方输入金额即可开始规划</text>
+        </view>
+      </view>
+
+      <!-- 设置预算 -->
+      <view class="set-card">
+        <text class="set-caption">{{ monthText }}预算（元）</text>
+        <view class="set-input-wrap">
+          <text class="set-symbol">¥</text>
+          <input
+            v-model="budgetInput"
+            class="set-input"
+            type="digit"
+            placeholder="请输入增加金额"
+            placeholder-class="set-placeholder"
+          />
+        </view>
+        <view class="set-btn" @click="saveBudget">
+          <text class="set-btn__text">保存预算</text>
+        </view>
+      </view>
+
+      <!-- 历史预算 -->
+      <view v-if="budgetList.length" class="history">
+        <text class="history-title">各月预算</text>
+        <view class="history-card">
+          <view
+            v-for="item in budgetList"
+            :key="item.month"
+            class="history-row"
+            @click="switchTo(item.month)"
+          >
+            <view class="history-main">
+              <view class="history-line">
+                <text class="history-month">{{ monthLabel(item.month) }}</text>
+                <text class="history-amount">¥{{ money(item.amount) }}</text>
+              </view>
+              <view class="history-track">
+                <view :class="['history-bar', item.status]" :style="{ width: barWidth(item.percent) }"></view>
+              </view>
+            </view>
+            <text :class="['history-percent', item.status]">{{ item.percentText }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import {
+  store,
+  monthExpense,
+  addMonthlyBudget,
+  selectMonth,
+} from '@/utils/store.js'
+import { money, monthLabel, currentMonth } from '@/utils/format.js'
+import { homeUrl } from '@/utils/route.js'
+import {
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+} from '@/utils/system.js'
+
+const budgetInput = ref('')
+
+const monthText = computed(() => monthLabel(store.selectedMonth))
+const pickerMonth = computed(() => `${store.selectedMonth}-01`)
+
+const expense = computed(() => monthExpense(store.selectedMonth))
+const budget = computed(() => Number(store.budgets[store.selectedMonth] || 0))
+const hasBudget = computed(() => budget.value > 0)
+
+const ratio = computed(() => (hasBudget.value ? expense.value / budget.value : 0))
+const progressWidth = computed(() => Math.min(100, Math.max(0, ratio.value * 100)))
+const percentText = computed(() => `${Math.round(ratio.value * 100)}%`)
+const status = computed(() => {
+  if (!hasBudget.value) return 'none'
+  if (ratio.value >= 1) return 'over'
+  if (ratio.value >= 0.7) return 'warning'
+  return 'normal'
+})
+const remaining = computed(() => budget.value - expense.value)
+const isOver = computed(() => hasBudget.value && expense.value > budget.value)
+const overAmount = computed(() => Math.max(expense.value - budget.value, 0))
+
+const budgetList = computed(() =>
+  Object.keys(store.budgets)
+    .sort((a, b) => b.localeCompare(a))
+    .map((month) => {
+      const amount = Number(store.budgets[month] || 0)
+      const used = monthExpense(month)
+      const r = amount > 0 ? used / amount : 0
+      return {
+        month,
+        amount,
+        used,
+        percent: Math.min(100, Math.max(0, r * 100)),
+        percentText: `${Math.round(r * 100)}%`,
+        status: r >= 1 ? 'over' : r >= 0.7 ? 'warning' : 'normal',
+      }
+    }),
+)
+
+watch(
+  () => store.selectedMonth,
+  () => {
+    budgetInput.value = ''
+  },
+)
+
+/** 进度条宽度按 0-100 百分比换算为 rpx（nvue 不支持百分比宽度）。 */
+function barWidth(percent) {
+  return `${Math.max(4, Math.round((Number(percent) || 0) * 5.6))}rpx`
+}
+
+function changeMonth(event) {
+  selectMonth(event.detail.value.slice(0, 7))
+}
+
+function backThisMonth() {
+  selectMonth(currentMonth())
+}
+
+function switchTo(month) {
+  selectMonth(month)
+}
+
+function saveBudget() {
+  if (!budgetInput.value.trim()) {
+    uni.showToast({ title: '请输入增加金额', icon: 'none' })
+    return
+  }
+  const result = addMonthlyBudget(store.selectedMonth, budgetInput.value)
+  uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
+  if (result.ok) budgetInput.value = ''
+}
+
+function onBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) {
+    uni.navigateBack({ delta: 1 })
+  } else {
+    uni.reLaunch({ url: homeUrl() })
+  }
+}
+</script>
+
+<style scoped>
+.budget-page {
+  flex: 1;
+  background-color: #f5f6f8;
+}
+
+/* ===== 导航 ===== */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+}
+
+.nav-side {
+  width: 120rpx;
+  align-items: center;
+}
+
+.nav-left {
+  padding-left: 24rpx;
+  align-items: flex-start;
+}
+
+.nav-right {
+  padding-right: 24rpx;
+}
+
+.nav-back {
+  color: #1d2b40;
+  font-size: 44rpx;
+}
+
+.nav-title-wrap {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.budget-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-bottom: 60rpx;
+}
+
+.month-bar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.month-picker {
+  flex-direction: row;
+  align-items: center;
+}
+
+.month-picker__text {
+  color: #1d2b40;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.month-picker__arrow {
+  margin-left: 10rpx;
+  color: #98a1af;
+  font-size: 28rpx;
+}
+
+.month-now {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+}
+
+.month-now__text {
+  color: #4b79ff;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+/* ===== 概览卡 ===== */
+.overview-card {
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 32rpx;
+  padding-bottom: 28rpx;
+  border-radius: 32rpx;
+  background-color: #4b79ff;
+}
+
+.overview-main {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.overview-left {
+  flex-direction: column;
+}
+
+.overview-label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 24rpx;
+}
+
+.overview-amount {
+  margin-top: 12rpx;
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 700;
+}
+
+.overview-right {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.overview-percent {
+  color: #ffffff;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.overview-percent-label {
+  margin-top: 6rpx;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 22rpx;
+}
+
+.progress-track {
+  margin-top: 28rpx;
+  height: 18rpx;
+  border-radius: 999rpx;
+  background-color: rgba(255, 255, 255, 0.25);
+  flex-direction: row;
+}
+
+.progress-value {
+  height: 18rpx;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+}
+
+.progress-value.warning {
+  background-color: #ffd666;
+}
+
+.progress-value.over {
+  background-color: #ff7a6b;
+}
+
+.overview-stats {
+  margin-top: 24rpx;
+  flex-direction: row;
+}
+
+.overview-stat {
+  flex: 1;
+  margin-right: 12rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  border-radius: 20rpx;
+  background-color: rgba(255, 255, 255, 0.18);
+  flex-direction: column;
+}
+
+.overview-stat__label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 22rpx;
+}
+
+.overview-stat__value {
+  margin-top: 8rpx;
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.overview-stat__value.is-danger {
+  color: #ffe1dd;
+}
+
+.overview-alert {
+  margin-top: 22rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  border-radius: 18rpx;
+  background-color: rgba(245, 72, 59, 0.22);
+  flex-direction: row;
+  align-items: center;
+}
+
+.overview-alert__icon {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 18rpx;
+  background-color: #ffffff;
+  align-items: center;
+  justify-content: center;
+  margin-right: 14rpx;
+}
+
+.overview-alert__icon-text {
+  color: #f5483b;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.overview-alert__text {
+  flex: 1;
+  color: #ffffff;
+  font-size: 23rpx;
+}
+
+.overview-tip {
+  margin-top: 22rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  border-radius: 18rpx;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.overview-tip__text {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 23rpx;
+}
+
+/* ===== 设置预算 ===== */
+.set-card {
+  margin-top: 24rpx;
+  padding: 28rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.set-caption {
+  color: #1d2b40;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.set-input-wrap {
+  margin-top: 20rpx;
+  height: 96rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  border-radius: 18rpx;
+  background-color: #f6f8fb;
+  border-width: 2rpx;
+  border-style: solid;
+  border-color: #e8ebf0;
+  flex-direction: row;
+  align-items: center;
+}
+
+.set-symbol {
+  color: #1d2b40;
+  font-size: 36rpx;
+  font-weight: 700;
+  margin-right: 14rpx;
+}
+
+.set-input {
+  flex: 1;
+  height: 96rpx;
+  color: #1d2b40;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+
+.set-placeholder {
+  color: #b6bdc9;
+  font-weight: 400;
+  font-size: 28rpx;
+}
+
+.set-btn {
+  margin-top: 24rpx;
+  height: 88rpx;
+  border-radius: 18rpx;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.set-btn__text {
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+/* ===== 历史预算 ===== */
+.history {
+  margin-top: 34rpx;
+}
+
+.history-title {
+  margin-left: 8rpx;
+  margin-right: 8rpx;
+  margin-bottom: 18rpx;
+  color: #1d2b40;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.history-card {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.history-row {
+  padding-top: 24rpx;
+  padding-bottom: 24rpx;
+  flex-direction: row;
+  align-items: center;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f0f2f6;
+}
+
+.history-main {
+  flex: 1;
+  flex-direction: column;
+}
+
+.history-line {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.history-month {
+  color: #29394f;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.history-amount {
+  color: #1d2b40;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.history-track {
+  margin-top: 14rpx;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background-color: #f0f2f6;
+  flex-direction: row;
+}
+
+.history-bar {
+  height: 12rpx;
+  border-radius: 999rpx;
+  background-color: #4b79ff;
+}
+
+.history-bar.warning {
+  background-color: #ff9f2e;
+}
+
+.history-bar.over {
+  background-color: #f5483b;
+}
+
+.history-percent {
+  width: 80rpx;
+  margin-left: 18rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+  font-weight: 600;
+  text-align: right;
+}
+
+.history-percent.warning {
+  color: #ff9f2e;
+}
+
+.history-percent.over {
+  color: #f5483b;
+}
+</style>

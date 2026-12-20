@@ -161,3 +161,124 @@
 .record-amount.income {
   color: #26a16d;
 }
+
+/* ===== 记录详情弹窗 ===== */
+.detail-mask {
+  position: fixed;
+  z-index: 200;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(20, 29, 45, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx 40rpx;
+}
+
+.detail-modal {
+  width: 100%;
+  border-radius: 30rpx;
+  background: #ffffff;
+  padding: 36rpx 32rpx;
+}
+
+.detail-modal__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 24rpx;
+  border-bottom: 1rpx solid #edf0f4;
+}
+
+.detail-modal__type {
+  color: #5b6678;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.detail-modal__amount {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.detail-modal__amount.expense {
+  color: #3d4c61;
+}
+
+.detail-modal__amount.income {
+  color: #26a16d;
+}
+
+.detail-rows {
+  margin-top: 12rpx;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f2f4f7;
+}
+
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-row__label {
+  color: #98a1af;
+  font-size: 25rpx;
+}
+
+.detail-row__value {
+  display: flex;
+  align-items: center;
+}
+
+.detail-row__icon {
+  font-size: 28rpx;
+  margin-right: 10rpx;
+}
+
+.detail-row__text {
+  color: #1d2b40;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.detail-modal__actions {
+  margin-top: 32rpx;
+  display: flex;
+  gap: 18rpx;
+}
+
+.detail-modal__btn {
+  flex: 1;
+  height: 84rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-modal__btn--ghost {
+  background: #f1f3f7;
+}
+
+.detail-modal__btn--ghost text {
+  color: #5b6678;
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.detail-modal__btn--danger {
+  background: #f5483b;
+}
+
+.detail-modal__btn--danger text {
+  color: #ffffff;
+  font-size: 29rpx;
+  font-weight: 600;
+}

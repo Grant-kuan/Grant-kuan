@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { getGlobal } from './global.js'
 import {
   setAuthExpiredHandler,
   setToken,
@@ -17,11 +18,31 @@ const LEGACY_AUTH_KEY = 'grant_auth_v1'
 const LEGACY_SESSION_KEY = 'grant_session_v1'
 const LEGACY_TOKEN_KEY = 'grant_auth_token'
 
-export const auth = reactive({
-  ready: false,
-  currentUser: null,
-  backgroundImage: '',
-})
+function createAuthState() {
+  return reactive({
+    ready: false,
+    currentUser: null,
+    backgroundImage: '',
+  })
+}
+
+/** 取宿主全局唯一会话实例（vue 包与 nvue 包共享同一实例）。 */
+export function getAuth() {
+  return getGlobal('grantAuth', createAuthState)
+}
+
+/** 兼容既有导入的 `auth` 代理：读写转发到宿主全局会话实例。 */
+export const auth = new Proxy(
+  {},
+  {
+    get: (target, prop) => getAuth()[prop],
+    set: (target, prop, value) => {
+      getAuth()[prop] = value
+      return true
+    },
+    has: (target, prop) => prop in getAuth(),
+  },
+)
 
 let initialized = false
 
@@ -117,21 +138,24 @@ function buildUserFromResponse(response, fallbackPhone = '') {
   return {
     id: String(payload.id || genId()),
     phone: String(payload.phone || fallbackPhone).trim(),
+    nickname: String(payload.nickname || payload.username || '').trim(),
     openid: String(payload.openid || ''),
     authType: payload.authType === 'wechat' ? 'wechat' : 'password',
     createdAt: payload.createdAt || new Date().toISOString(),
   }
 }
 
-export async function registerAccount({ phone, password } = {}) {
+export async function registerAccount({ phone, password, nickname } = {}) {
   const phoneNumber = String(phone || '').trim()
   const pass = String(password || '')
+  const nick = String(nickname || '').trim()
   if (!/^1[3-9]\d{9}$/.test(phoneNumber)) return { ok: false, message: '请输入正确的手机号' }
   if (pass.length < 4) return { ok: false, message: '密码至少 4 位' }
 
   try {
-    const response = await registerAccountApi(phoneNumber, pass)
+    const response = await registerAccountApi(phoneNumber, pass, nick)
     const user = buildUserFromResponse(response, phoneNumber)
+    if (nick) user.nickname = nick
     auth.currentUser = user
     setToken(response.token, user.id)
     persistSession(user)

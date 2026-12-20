@@ -1,0 +1,312 @@
+<template>
+  <view class="tabs-page">
+    <!-- 统一顶部导航：标题随当前底部 Tab 实时切换 -->
+    <view class="nav-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="nav-inner" :style="{ height: navBarContentHeight + 'px' }">
+        <text class="nav-title">{{ tabTitles[current] }}</text>
+      </view>
+    </view>
+
+    <!-- 主 Tab 横向滑动容器 -->
+    <swiper
+      class="tabs-swiper"
+      :current="current"
+      :style="{ height: swiperHeight + 'px' }"
+      @change="onChange"
+    >
+      <swiper-item>
+        <home-panel :active="current === 0" @switch="switchTo" />
+      </swiper-item>
+      <swiper-item>
+        <bill-panel :active="current === 1" />
+      </swiper-item>
+      <swiper-item>
+        <stats-panel :active="current === 2" />
+      </swiper-item>
+      <swiper-item>
+        <mine-panel :active="current === 3" @logout="onLogout" @switch="switchTo" />
+      </swiper-item>
+    </swiper>
+
+    <!-- 统一底部导航 -->
+    <view class="tab-bar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
+      <view class="tab-item" :class="{ 'tab-item--active': current === 0 }" @click="switchTo(0)">
+        <text class="tab-icon">🏠</text>
+        <text class="tab-label" :class="{ 'tab-label--active': current === 0 }">首页</text>
+      </view>
+      <view class="tab-item" :class="{ 'tab-item--active': current === 1 }" @click="switchTo(1)">
+        <text class="tab-icon">📒</text>
+        <text class="tab-label" :class="{ 'tab-label--active': current === 1 }">账单</text>
+      </view>
+      <view class="tab-add" @click="goAdd">
+        <view class="tab-add__btn">
+          <text class="tab-add__icon">+</text>
+        </view>
+      </view>
+      <view class="tab-item" :class="{ 'tab-item--active': current === 2 }" @click="switchTo(2)">
+        <text class="tab-icon">📊</text>
+        <text class="tab-label" :class="{ 'tab-label--active': current === 2 }">统计</text>
+      </view>
+      <view class="tab-item" :class="{ 'tab-item--active': current === 3 }" @click="switchTo(3)">
+        <text class="tab-icon">👤</text>
+        <text class="tab-label" :class="{ 'tab-label--active': current === 3 }">我的</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onShow, onHide, onUnload, onPullDownRefresh } from '@dcloudio/uni-app'
+import { refreshFromCloud } from '@/utils/store.js'
+import {
+  getCurrentVersion,
+  fetchLatestVersion,
+  hasUpdate,
+  downloadAndInstallApk,
+} from '@/utils/version.js'
+import {
+  windowHeight,
+  windowWidth,
+  safeAreaBottom,
+  statusBarHeight,
+  navBarContentHeight,
+  navBarTotalHeight,
+} from '@/utils/system.js'
+import { logoutAccount } from '@/utils/auth.js'
+import { startReminderPolling, stopReminderPolling } from '@/utils/reminder.js'
+import HomePanel from '@/components/panels/home-panel.nvue'
+import BillPanel from '@/components/panels/bill-panel.nvue'
+import StatsPanel from '@/components/panels/stats-panel.nvue'
+import MinePanel from '@/components/panels/mine-panel.nvue'
+
+const current = ref(0)
+const tabTitles = ['首页', '账单', '统计', '我的']
+
+// 底部导航高度 104rpx，按屏宽换算成 px；swiper 占满「导航栏之下、底栏之上」的剩余可视高度
+const swiperHeight = computed(() => {
+  const tabBarPx = (104 * (windowWidth || 375)) / 750
+  return Math.max(200, windowHeight - navBarTotalHeight - tabBarPx - safeAreaBottom)
+})
+
+function onChange(event) {
+  current.value = Number(event.detail.current)
+}
+
+function switchTo(idx) {
+  current.value = idx
+}
+
+function goAdd() {
+  uni.navigateTo({ url: '/pages/add/add' })
+}
+
+function onLogout() {
+  logoutAccount()
+  uni.reLaunch({ url: '/pages/auth/auth' })
+}
+
+/* ===================== 版本更新检测（容器层弹窗提示） ===================== */
+const currentVersion = getCurrentVersion()
+const latestVersion = ref(null)
+const updateAvailable = ref(false)
+const installing = ref(false)
+let updatePrompted = false
+
+async function refreshVersion() {
+  try {
+    const latest = await fetchLatestVersion()
+    latestVersion.value = latest
+    updateAvailable.value = hasUpdate(latest, currentVersion)
+    // #ifdef APP-PLUS
+    if (updateAvailable.value && !updatePrompted) {
+      updatePrompted = true
+      promptUpdate()
+    }
+    // #endif
+  } catch (error) {
+    console.warn('[version] 检测新版本失败', error)
+  }
+}
+
+function promptUpdate() {
+  const latest = latestVersion.value
+  if (!latest || !updateAvailable.value || installing.value) return
+  const notes = latest.releaseNotes || '发现新版本，建议更新后使用。'
+  const force = !!latest.forceUpdate
+  uni.showModal({
+    title: `发现新版本 v${latest.versionName}`,
+    content: force ? `${notes}\n（当前版本必须更新后才能继续使用）` : notes,
+    confirmText: '立即更新',
+    cancelText: force ? '' : '稍后',
+    showCancel: !force,
+    maskClose: false,
+    success: (res) => {
+      if (res.confirm) {
+        startUpdate()
+      } else if (force) {
+        promptUpdate()
+      }
+    },
+  })
+}
+
+async function startUpdate() {
+  const latest = latestVersion.value
+  if (!latest?.apkUrl) return
+  installing.value = true
+  let waitingBox = null
+  // #ifdef APP-PLUS
+  if (plus.nativeUI) waitingBox = plus.nativeUI.showWaiting('准备下载…')
+  // #endif
+  let lastPercent = -1
+  try {
+    await downloadAndInstallApk(latest.apkUrl, (ratio) => {
+      const percent = Math.round(ratio * 100)
+      if (percent === lastPercent) return
+      lastPercent = percent
+      // #ifdef APP-PLUS
+      if (waitingBox) waitingBox.setTitle(`下载中 ${percent}%`)
+      // #endif
+    })
+  } catch (error) {
+    // #ifdef APP-PLUS
+    offerBrowserDownload(latest.apkUrl, error.message)
+    // #endif
+    // #ifndef APP-PLUS
+    uni.showToast({ title: error.message || '更新失败，请稍后重试', icon: 'none' })
+    // #endif
+  } finally {
+    // #ifdef APP-PLUS
+    if (waitingBox) {
+      waitingBox.close()
+      waitingBox = null
+    }
+    // #endif
+    installing.value = false
+  }
+}
+
+function offerBrowserDownload(apkUrl, message) {
+  if (!apkUrl || typeof plus === 'undefined' || !plus.runtime) return
+  const latest = latestVersion.value
+  const force = !!latest?.forceUpdate
+  uni.showModal({
+    title: '应用内下载未能完成',
+    content: `${message || '更新包下载失败'}。是否改用手机浏览器下载安装？`,
+    confirmText: '浏览器下载',
+    cancelText: force ? '' : '取消',
+    showCancel: !force,
+    maskClose: false,
+    success: (res) => {
+      if (res.confirm) {
+        plus.runtime.openURL(apkUrl)
+      } else if (force) {
+        offerBrowserDownload(apkUrl, message)
+      }
+    },
+  })
+}
+
+onShow(() => {
+  refreshVersion()
+  startReminderPolling()
+})
+
+onHide(() => {
+  stopReminderPolling()
+})
+
+onUnload(() => {
+  stopReminderPolling()
+})
+
+onPullDownRefresh(async () => {
+  await refreshFromCloud()
+  await refreshVersion()
+  uni.stopPullDownRefresh()
+})
+</script>
+
+<style scoped>
+.tabs-page {
+  flex: 1;
+  background-color: #f5f6f8;
+  flex-direction: column;
+}
+
+.nav-bar {
+  background-color: #e8f0ff;
+}
+
+.nav-inner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-title {
+  color: #1d2b40;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.tabs-swiper {
+  flex: 1;
+}
+
+.tab-bar {
+  background-color: #e8f0ff;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #e8ebf0;
+  flex-direction: row;
+  align-items: center;
+}
+
+.tab-item {
+  flex: 1;
+  height: 104rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-icon {
+  font-size: 40rpx;
+}
+
+.tab-label {
+  margin-top: 4rpx;
+  color: #98a1af;
+  font-size: 21rpx;
+}
+
+.tab-label--active {
+  color: #4b79ff;
+  font-weight: 600;
+}
+
+.tab-add {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-add__btn {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 48rpx;
+  background-color: #4b79ff;
+  border-width: 6rpx;
+  border-style: solid;
+  border-color: #ffffff;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-add__icon {
+  color: #ffffff;
+  font-size: 56rpx;
+  font-weight: 300;
+}
+</style>

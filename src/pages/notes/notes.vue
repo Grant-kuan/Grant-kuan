@@ -16,32 +16,30 @@
         <text v-if="keyword" class="search-clear" @click="keyword = ''">×</text>
       </view>
 
-      <scroll-view class="cat-scroll" scroll-x :show-scrollbar="false">
-        <view class="cat-list">
-          <view
-            class="cat-chip"
-            :class="{ 'is-active': activeCategory === 'all' }"
-            @click="activeCategory = 'all'"
-          >
-            <text class="cat-chip__icon">🗂️</text>
-            <text>全部</text>
-          </view>
-          <view
-            v-for="cat in store.noteCategories"
-            :key="cat.id"
-            class="cat-chip"
-            :class="{ 'is-active': activeCategory === cat.id }"
-            @click="activeCategory = cat.id"
-          >
-            <text class="cat-chip__icon">{{ cat.icon }}</text>
-            <text>{{ cat.name }}</text>
-          </view>
-          <view class="cat-chip cat-chip--manage" @click="openCategoryDialog">
-            <text class="cat-chip__icon">⚙️</text>
-            <text>管理</text>
-          </view>
+      <view class="cat-list">
+        <view
+          class="cat-chip"
+          :class="{ 'is-active': activeCategory === 'all' }"
+          @click="activeCategory = 'all'"
+        >
+          <text class="cat-chip__icon">🗂️</text>
+          <text>全部</text>
         </view>
-      </scroll-view>
+        <view
+          v-for="cat in store.noteCategories"
+          :key="cat.id"
+          class="cat-chip"
+          :class="{ 'is-active': activeCategory === cat.id }"
+          @click="activeCategory = cat.id"
+        >
+          <text class="cat-chip__icon">{{ cat.icon }}</text>
+          <text>{{ cat.name }}</text>
+        </view>
+        <view class="cat-chip cat-chip--manage" @click="openCategoryDialog">
+          <text class="cat-chip__icon">⚙️</text>
+          <text>管理</text>
+        </view>
+      </view>
     </view>
 
     <!-- 笔记列表 -->
@@ -82,6 +80,7 @@
               <text v-if="note.content" class="note-content">{{ note.content }}</text>
               <view class="note-card__foot">
                 <text class="note-time">{{ noteTime(note.updatedAt) }}</text>
+                <text v-if="note.remindAt" class="note-remind">🔔 {{ remindLabel(note.remindAt) }}</text>
                 <text class="note-edit">编辑 ›</text>
               </view>
             </view>
@@ -114,6 +113,7 @@
               <text v-if="note.content" class="note-content">{{ note.content }}</text>
               <view class="note-card__foot">
                 <text class="note-time">{{ noteTime(note.updatedAt) }}</text>
+                <text v-if="note.remindAt" class="note-remind">🔔 {{ remindLabel(note.remindAt) }}</text>
                 <text class="note-edit">编辑 ›</text>
               </view>
             </view>
@@ -190,7 +190,7 @@ import {
   noteColorBorder,
   refreshFromCloud,
 } from '@/utils/store.js'
-import { noteTime } from '@/utils/format.js'
+import { noteTime, remindLabel } from '@/utils/format.js'
 import { safeAreaBottom } from '@/utils/system.js'
 
 onPullDownRefresh(async () => {
@@ -279,6 +279,7 @@ function saveCategory() {
   if (result.ok) {
     newCat.name = ''
     newCat.icon = '📝'
+    showCategoryDialog.value = false
   }
 }
 

@@ -86,6 +86,26 @@
   font-size: calc(22rpx + 3px);
 }
 
+.cat-count-row {
+  margin-top: 6rpx;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.cat-amount {
+  font-size: calc(24rpx + 3px);
+  font-weight: 700;
+}
+
+.cat-amount.expense {
+  color: #3d4c61;
+}
+
+.cat-amount.income {
+  color: #26a16d;
+}
+
 .cat-actions {
   display: flex;
   align-items: center;
@@ -107,6 +127,16 @@
   align-items: center;
   justify-content: center;
   font-size: calc(28rpx + 3px);
+}
+
+.cat-empty {
+  padding: 60rpx 26rpx;
+  align-items: center;
+}
+
+.cat-empty__text {
+  color: #a0a8b5;
+  font-size: calc(24rpx + 3px);
 }
 
 .tip {

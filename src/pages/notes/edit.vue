@@ -18,23 +18,55 @@
         />
       </view>
 
-      <!-- 分类选择 -->
+      <!-- 分类选择（自定义下拉，对齐记一笔） -->
       <view class="block">
         <text class="block-title">选择分类</text>
-        <scroll-view class="cat-scroll" scroll-x :show-scrollbar="false">
-          <view class="cat-list">
+        <view class="select-group">
+          <view class="select-control app-card" @click="toggleCategory">
+            <view class="select-value">
+              <text class="select-icon">{{ currentCat.icon }}</text>
+              <text class="select-name">{{ currentCat.name }}</text>
+            </view>
+            <text class="select-arrow" :class="{ 'is-open': categoryOpen }">⌄</text>
+          </view>
+          <view v-if="categoryOpen" class="select-options app-card" @click.stop>
             <view
               v-for="cat in store.noteCategories"
               :key="cat.id"
-              class="cat-chip"
+              class="select-option"
               :class="{ 'is-active': form.categoryId === cat.id }"
-              @click="form.categoryId = cat.id"
+              @click="selectCategory(cat.id)"
             >
-              <text class="cat-chip__icon">{{ cat.icon }}</text>
-              <text>{{ cat.name }}</text>
+              <text class="select-icon">{{ cat.icon }}</text>
+              <text class="select-name">{{ cat.name }}</text>
+              <text v-if="form.categoryId === cat.id" class="select-check">✓</text>
             </view>
           </view>
-        </scroll-view>
+        </view>
+      </view>
+
+      <!-- 提醒时间 -->
+      <view class="block">
+        <text class="block-title">提醒</text>
+        <view class="remind-group">
+          <picker mode="date" :value="remindDate" :start="today" @change="onRemindDateChange">
+            <view class="select-control app-card remind-date">
+              <view class="select-value">
+                <text class="select-icon">🔔</text>
+                <text class="select-name">{{ remindAt ? remindLabel(remindAt) : '设置提醒时间' }}</text>
+              </view>
+              <text class="select-arrow">⌄</text>
+            </view>
+          </picker>
+          <picker v-if="remindDate" mode="time" :value="remindTime" @change="onRemindTimeChange">
+            <view class="select-control app-card remind-time">
+              <text class="select-name">{{ remindTime }}</text>
+            </view>
+          </picker>
+        </view>
+        <view v-if="remindAt" class="remind-clear" @click="clearRemind">
+          <text class="remind-clear__text">清除提醒</text>
+        </view>
       </view>
 
       <!-- 正文 -->
@@ -90,7 +122,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import {
   store,
@@ -100,6 +132,7 @@ import {
   NOTE_COLORS,
 } from '@/utils/store.js'
 import { safeAreaBottom } from '@/utils/system.js'
+import { remindLabel, toDateStr } from '@/utils/format.js'
 
 const noteId = ref('')
 const isEdit = ref(false)
@@ -112,6 +145,45 @@ const form = reactive({
   color: 'default',
 })
 
+const categoryOpen = ref(false)
+
+const today = toDateStr(new Date())
+const remindDate = ref('')
+const remindTime = ref('09:00')
+
+const remindAt = computed(() =>
+  remindDate.value ? `${remindDate.value}T${remindTime.value || '09:00'}:00` : '',
+)
+
+function onRemindDateChange(e) {
+  remindDate.value = e.detail.value
+}
+
+function onRemindTimeChange(e) {
+  remindTime.value = e.detail.value
+}
+
+function clearRemind() {
+  remindDate.value = ''
+  remindTime.value = '09:00'
+}
+
+const currentCat = computed(
+  () =>
+    store.noteCategories.find((c) => c.id === form.categoryId) ||
+    store.noteCategories[0] || { id: '', name: '未分类', icon: '📝' },
+)
+
+function toggleCategory() {
+  if (store.noteCategories.length === 0) return
+  categoryOpen.value = !categoryOpen.value
+}
+
+function selectCategory(id) {
+  form.categoryId = id
+  categoryOpen.value = false
+}
+
 onLoad((options) => {
   if (options && options.id) {
     const note = store.notes.find((item) => item.id === options.id)
@@ -123,6 +195,13 @@ onLoad((options) => {
       form.categoryId = note.categoryId || store.noteCategories[0]?.id || ''
       form.pinned = Boolean(note.pinned)
       form.color = note.color || 'default'
+      if (note.remindAt) {
+        const rd = new Date(note.remindAt)
+        if (!Number.isNaN(rd.getTime())) {
+          remindDate.value = toDateStr(rd)
+          remindTime.value = `${String(rd.getHours()).padStart(2, '0')}:${String(rd.getMinutes()).padStart(2, '0')}`
+        }
+      }
     }
   }
 })
@@ -145,6 +224,7 @@ function save() {
     categoryId: form.categoryId,
     pinned: form.pinned,
     color: form.color,
+    remindAt: remindAt.value,
   }
 
   const result = isEdit.value ? updateNote(noteId.value, payload) : addNote(payload)

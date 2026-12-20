@@ -55,8 +55,7 @@ export function dateLabelWithWeek(dateStr) {
 }
 
 /** 记事时间：今天显示 HH:mm，昨天显示“昨天 HH:mm”，今年显示 MM-DD，更早显示 YYYY-MM-DD */
-export function noteTime(iso) {
-  const d = new Date(iso)
+export function noteTime(iso) {  const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const now = new Date()
   const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
@@ -65,6 +64,20 @@ export function noteTime(iso) {
   if (d.toDateString() === yesterday.toDateString()) return `昨天 ${hm}`
   if (d.getFullYear() === now.getFullYear()) return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+/** 提醒时间展示：今天/明天 HH:mm，否则 MM-DD HH:mm。 */
+export function remindLabel(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  const md = `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  if (d.toDateString() === now.toDateString()) return `今天 ${hm}`
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  if (d.toDateString() === tomorrow.toDateString()) return `明天 ${hm}`
+  return `${md} ${hm}`
 }
 
 /**

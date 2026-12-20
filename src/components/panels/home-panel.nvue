@@ -1,0 +1,766 @@
+<template>
+  <view class="home-panel">
+    <!-- 顶部问候（固定头部，不随内容滚动） -->
+    <view class="home-header">
+      <view class="home-header__inner">
+        <view class="home-greeting">
+          <text class="home-greeting__hello" :style="{ color: greetingColor() }">
+            {{ greetingText }}，{{ nickname }}
+          </text>
+          <text class="home-greeting__date" lines="1">{{ todayLabel }}</text>
+        </view>
+        <view class="home-avatar" @click="switchTo(3)">
+          <text class="home-avatar__text">{{ avatarText }}</text>
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="home-scroll" scroll-y>
+      <view class="home-body">
+        <!-- 资产概览卡 -->
+        <view class="asset-card">
+          <view class="asset-card__top">
+            <view class="asset-card__label-wrap">
+              <text class="asset-card__label">总资产（元）</text>
+              <picker mode="date" fields="month" :value="pickerMonth" @change="changeMonth">
+                <view class="asset-card__month">
+                  <text>{{ monthText }}</text>
+                  <text class="asset-card__month-arrow"> ▾</text>
+                </view>
+              </picker>
+            </view>
+            <text class="asset-card__link" @click="switchTo(1)">账单明细 ›</text>
+          </view>
+          <text class="asset-card__total">¥ {{ money(total) }}</text>
+          <view class="asset-card__stats">
+            <view class="asset-stat">
+              <text class="asset-stat__label" lines="1">本月收入</text>
+              <text class="asset-stat__value" lines="1">¥ {{ money(income) }}</text>
+            </view>
+            <view class="asset-stat">
+              <text class="asset-stat__label" lines="1">本月支出</text>
+              <text class="asset-stat__value" lines="1">¥ {{ money(expense) }}</text>
+            </view>
+            <view class="asset-stat asset-stat--last">
+              <text class="asset-stat__label" lines="1">本月结余</text>
+              <text class="asset-stat__value" lines="1">¥ {{ money(balance) }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 快捷入口 -->
+        <view class="quick-grid">
+          <view class="quick-item" @click="goAdd">
+            <view class="quick-icon quick-icon--add"><text class="quick-icon__text">✏️</text></view>
+            <text class="quick-name">记一笔</text>
+            <text class="quick-desc">快速记账</text>
+          </view>
+          <view class="quick-item" @click="switchTo(1)">
+            <view class="quick-icon quick-icon--bill"><text class="quick-icon__text">📒</text></view>
+            <text class="quick-name">账单</text>
+            <text class="quick-desc">收支明细</text>
+          </view>
+          <view class="quick-item" @click="switchTo(2)">
+            <view class="quick-icon quick-icon--stats"><text class="quick-icon__text">📊</text></view>
+            <text class="quick-name">统计</text>
+            <text class="quick-desc">分类趋势</text>
+          </view>
+          <view class="quick-item quick-item--last" @click="goBudget">
+            <view class="quick-icon quick-icon--budget"><text class="quick-icon__text">🎯</text></view>
+            <text class="quick-name">预算</text>
+            <text class="quick-desc">月度预算</text>
+          </view>        </view>
+
+        <!-- 记事本入口 -->
+        <view class="notes-entry" @click="goNotes">
+          <view class="notes-entry__icon"><text class="notes-entry__icon-text">📝</text></view>
+          <view class="notes-entry__main">
+            <text class="notes-entry__title">记事本</text>
+            <text class="notes-entry__desc" lines="1">
+              {{ notesCount ? `已记录 ${notesCount} 条 · 灵感、待办与备忘` : '记录灵感、待办与生活点滴' }}
+            </text>
+          </view>
+          <text class="notes-entry__arrow">›</text>
+        </view>
+
+        <!-- 最近记事明细 -->
+        <view v-if="recentNotes.length" class="note-mini">
+          <view
+            v-for="note in recentNotes"
+            :key="note.id"
+            class="note-mini__row"
+            @click="goNotes"
+          >
+            <view class="note-mini__tag">
+              <text class="note-mini__icon">{{ note.categoryIcon }}</text>
+              <text class="note-mini__cat" lines="1">{{ note.categoryName }}</text>
+            </view>
+            <view class="note-mini__main">
+              <text class="note-mini__title" lines="1">{{ note.title || '未命名记事' }}</text>
+              <text class="note-mini__content" lines="1">{{ note.content }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 本月预算迷你进度 -->
+        <view v-if="budget > 0" class="budget-mini" @click="goBudget">
+          <view class="budget-mini__head">
+            <text class="budget-mini__title">本月预算</text>
+            <text class="budget-mini__more">
+              {{ budgetStatus === 'over' ? '已超支' : '剩余 ¥' + money(budgetRemaining) }} ›
+            </text>
+          </view>
+          <view class="budget-mini__track">
+            <view :class="['budget-mini__bar', budgetStatus]"></view>
+          </view>
+          <view class="budget-mini__foot">
+            <text class="budget-mini__foot-text">已支出 ¥{{ money(expense) }}</text>
+            <text class="budget-mini__foot-text">预算 ¥{{ money(budget) }}</text>
+          </view>
+        </view>
+
+        <!-- 最近账单 -->
+        <view class="section-head">
+          <text class="section-head__title">最近账单</text>
+          <text class="section-head__more" @click="switchTo(1)">查看全部 ›</text>
+        </view>
+
+        <view v-if="recentRecords.length" class="record-card">
+          <view
+            v-for="record in recentRecords"
+            :key="record.id"
+            class="record-row"
+            @click="switchTo(1)"
+          >
+            <view :class="['record-icon', record.type]">
+              <text class="record-icon__text">{{ record.categoryIcon }}</text>
+            </view>
+            <view class="record-main">
+              <text class="record-title" lines="1">{{ record.categoryName }}</text>
+              <text class="record-sub" lines="1">{{ record.accountName }} · {{ dateLabel(record.date) }}</text>
+            </view>
+            <text :class="['record-amount', record.type]">
+              {{ record.type === 'income' ? '+' : '-' }}¥{{ money(record.amount) }}
+            </text>
+          </view>
+        </view>
+
+        <view v-else class="empty">
+          <text class="empty__icon">🧾</text>
+          <text class="empty__title">还没有账单</text>
+          <view class="empty__btn" @click="goAdd">
+            <text class="empty__btn-text">记一笔</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { auth } from '@/utils/auth.js'
+import {
+  store,
+  monthIncome,
+  monthExpense,
+  monthBalance,
+  totalAssets,
+  recordsOfMonth,
+  selectMonth,
+} from '@/utils/store.js'
+import {
+  money,
+  greeting,
+  greetingColor,
+  monthLabel,
+  dateLabel,
+  dateLabelWithWeek,
+  toDateStr,
+} from '@/utils/format.js'
+
+const props = defineProps({
+  active: { type: Boolean, default: true },
+})
+
+const emit = defineEmits(['switch'])
+
+const nickname = computed(() => {
+  const user = auth.currentUser
+  if (!user) return '记账人'
+  return (user.nickname || '').trim() || user.phone || '微信用户'
+})
+const avatarText = computed(() => (nickname.value || '记').slice(0, 1))
+const greetingText = computed(() => greeting())
+const todayLabel = computed(() => dateLabelWithWeek(toDateStr()))
+const monthText = computed(() => monthLabel(store.selectedMonth))
+const pickerMonth = computed(() => `${store.selectedMonth}-01`)
+
+function changeMonth(event) {
+  selectMonth(event.detail.value.slice(0, 7))
+}
+
+const income = computed(() => monthIncome(store.selectedMonth))
+const expense = computed(() => monthExpense(store.selectedMonth))
+const balance = computed(() => monthBalance(store.selectedMonth))
+const total = computed(() => totalAssets())
+
+const budget = computed(() => Number(store.budgets[store.selectedMonth] || 0))
+const budgetRemaining = computed(() => budget.value - expense.value)
+const budgetStatus = computed(() => {
+  if (!budget.value) return 'normal'
+  const ratio = expense.value / budget.value
+  if (ratio >= 1) return 'over'
+  if (ratio >= 0.7) return 'warning'
+  return 'normal'
+})
+
+const recentRecords = computed(() =>
+  recordsOfMonth(store.selectedMonth)
+    .filter((r) => r.type === 'expense')
+    .slice()
+    .sort((a, b) => {
+      const dateCompare = String(b.date || '').localeCompare(String(a.date || ''))
+      if (dateCompare !== 0) return dateCompare
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    })
+    .slice(0, 3),
+)
+
+const notesCount = computed(() => store.notes.length)
+
+const recentNotes = computed(() =>
+  store.notes
+    .slice()
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+    .slice(0, 3),
+)
+
+function switchTo(idx) {
+  emit('switch', idx)
+}
+
+function goAdd() {
+  uni.navigateTo({ url: '/pages/add/add' })
+}
+function goBudget() {
+  uni.navigateTo({ url: '/pages/budget/budget' })
+}
+function goNotes() {
+  uni.navigateTo({ url: '/pages/notes/notes' })
+}
+</script>
+
+<style scoped>
+.home-panel {
+  flex: 1;
+  flex-direction: column;
+  background-color: #f5f6f8;
+}
+
+.home-scroll {
+  flex: 1;
+}
+
+/* ===== 顶部问候 ===== */
+.home-header {
+  background-color: #e8f0ff;
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
+}
+
+.home-header__inner {
+  min-height: 112rpx;
+  padding-left: 30rpx;
+  padding-right: 30rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home-greeting {
+  flex: 1;
+  flex-direction: column;
+}
+
+.home-greeting__hello {
+  color: #1d2b40;
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.home-greeting__date {
+  margin-top: 8rpx;
+  color: #98a1af;
+  font-size: 24rpx;
+}
+
+.home-avatar {
+  width: 84rpx;
+  height: 84rpx;
+  margin-left: 24rpx;
+  border-radius: 42rpx;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-avatar__text {
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.home-body {
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  padding-bottom: 40rpx;
+}
+
+/* ===== 资产卡 ===== */
+.asset-card {
+  margin-top: 12rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 34rpx;
+  padding-bottom: 30rpx;
+  border-radius: 32rpx;
+  background-color: #4b79ff;
+}
+
+.asset-card__top {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.asset-card__label-wrap {
+  flex-direction: row;
+  align-items: center;
+}
+
+.asset-card__label {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 24rpx;
+}
+
+.asset-card__month {
+  margin-left: 14rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+  padding-top: 4rpx;
+  padding-bottom: 4rpx;
+  border-radius: 999rpx;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 22rpx;
+  flex-direction: row;
+  align-items: center;
+}
+
+.asset-card__month-arrow {
+  margin-left: 8rpx;
+  font-size: 20rpx;
+  opacity: 0.9;
+}
+
+.asset-card__link {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 24rpx;
+}
+
+.asset-card__total {
+  margin-top: 20rpx;
+  margin-bottom: 28rpx;
+  color: #ffffff;
+  font-size: 64rpx;
+  font-weight: 700;
+}
+
+.asset-card__stats {
+  flex-direction: row;
+}
+
+.asset-stat {
+  flex: 1;
+  margin-right: 12rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
+  border-radius: 22rpx;
+  background-color: rgba(255, 255, 255, 0.19);
+  flex-direction: column;
+}
+
+.asset-stat--last {
+  margin-right: 0;
+}
+
+.asset-stat__label {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 22rpx;
+}
+
+.asset-stat__value {
+  margin-top: 10rpx;
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+/* ===== 快捷入口 ===== */
+.quick-grid {
+  margin-top: 24rpx;
+  flex-direction: row;
+}
+
+.quick-item {
+  flex: 1;
+  margin-right: 16rpx;
+  padding-top: 26rpx;
+  padding-bottom: 22rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+  flex-direction: column;
+  align-items: center;
+}
+
+.quick-item--last {
+  margin-right: 0;
+}
+
+.quick-icon {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 26rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.quick-icon__text {
+  font-size: 42rpx;
+}
+
+.quick-icon--add {
+  background-color: #e8f0ff;
+}
+
+.quick-icon--bill {
+  background-color: #e8f0ff;
+}
+
+.quick-icon--stats {
+  background-color: #e8f7ef;
+}
+
+.quick-icon--budget {
+  background-color: #fff1e9;
+}
+
+.quick-name {
+  margin-top: 14rpx;
+  color: #29394f;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.quick-desc {
+  margin-top: 4rpx;
+  color: #a0a8b5;
+  font-size: 20rpx;
+}
+
+/* ===== 记事入口 ===== */
+.notes-entry {
+  margin-top: 24rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 26rpx;
+  padding-bottom: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+  flex-direction: row;
+  align-items: center;
+}
+
+.notes-entry__icon {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 26rpx;
+  background-color: #e8f0ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.notes-entry__icon-text {
+  font-size: 42rpx;
+}
+
+.notes-entry__main {
+  flex: 1;
+  margin-left: 20rpx;
+  flex-direction: column;
+}
+
+.notes-entry__title {
+  color: #1d2b40;
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.notes-entry__desc {
+  margin-top: 6rpx;
+  color: #a0a8b5;
+  font-size: 22rpx;
+}
+
+.notes-entry__arrow {
+  margin-left: 12rpx;
+  color: #c0c4cc;
+  font-size: 40rpx;
+}
+
+/* ===== 最近记事明细 ===== */
+.note-mini {
+  margin-top: 16rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.note-mini__row {
+  flex-direction: row;
+  align-items: center;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #f2f4f7;
+}
+
+.note-mini__row:last-child {
+  border-bottom-width: 0;
+}
+
+.note-mini__tag {
+  flex-direction: row;
+  align-items: center;
+  margin-right: 16rpx;
+}
+
+.note-mini__icon {
+  font-size: 28rpx;
+  margin-right: 8rpx;
+}
+
+.note-mini__cat {
+  color: #8a94a6;
+  font-size: 22rpx;
+}
+
+.note-mini__main {
+  flex: 1;
+}
+
+.note-mini__title {
+  color: #1d2b40;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.note-mini__content {
+  margin-top: 4rpx;
+  color: #5b6678;
+  font-size: 24rpx;
+}
+
+/* ===== 预算迷你卡 ===== */
+.budget-mini {
+  margin-top: 24rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-top: 26rpx;
+  padding-bottom: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.budget-mini__head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.budget-mini__title {
+  color: #1d2b40;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.budget-mini__more {
+  color: #4b79ff;
+  font-size: 24rpx;
+}
+
+.budget-mini__track {
+  margin-top: 20rpx;
+  height: 16rpx;
+  border-radius: 999rpx;
+  background-color: #eef1f6;
+  flex-direction: row;
+}
+
+.budget-mini__bar {
+  width: 160rpx;
+  height: 16rpx;
+  border-radius: 999rpx;
+  background-color: #4b79ff;
+}
+
+.budget-mini__bar.warning {
+  background-color: #ff9f2e;
+}
+
+.budget-mini__bar.over {
+  background-color: #f5483b;
+}
+
+.budget-mini__foot {
+  margin-top: 14rpx;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.budget-mini__foot-text {
+  color: #98a1af;
+  font-size: 22rpx;
+}
+
+/* ===== 区块标题 ===== */
+.section-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 38rpx;
+  margin-bottom: 22rpx;
+  margin-left: 4rpx;
+  margin-right: 4rpx;
+}
+
+.section-head__title {
+  color: #18263c;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.section-head__more {
+  color: #0649f1;
+  font-size: 24rpx;
+}
+
+/* ===== 最近账单 ===== */
+.record-card {
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  border-radius: 28rpx;
+  background-color: #ffffff;
+}
+
+.record-row {
+  min-height: 116rpx;
+  flex-direction: row;
+  align-items: center;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #edf0f4;
+}
+
+.record-icon {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 36rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-icon__text {
+  font-size: 38rpx;
+}
+
+.record-icon.expense {
+  background-color: #fff1e9;
+}
+
+.record-icon.income {
+  background-color: #e8f7ef;
+}
+
+.record-main {
+  flex: 1;
+  margin-left: 18rpx;
+  flex-direction: column;
+}
+
+.record-title {
+  color: #29394f;
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.record-sub {
+  margin-top: 6rpx;
+  color: #a0a8b5;
+  font-size: 23rpx;
+}
+
+.record-amount {
+  margin-left: 12rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.record-amount.expense {
+  color: #3d4c61;
+}
+
+.record-amount.income {
+  color: #26a16d;
+}
+
+/* ===== 空态 ===== */
+.empty {
+  margin-top: 120rpx;
+  align-items: center;
+}
+
+.empty__icon {
+  font-size: 88rpx;
+  margin-bottom: 24rpx;
+}
+
+.empty__title {
+  color: #5b6678;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.empty__btn {
+  margin-top: 32rpx;
+  padding-left: 56rpx;
+  padding-right: 56rpx;
+  height: 80rpx;
+  border-radius: 8px;
+  background-color: #4b79ff;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty__btn-text {
+  color: #ffffff;
+  font-size: 28rpx;
+}
+</style>

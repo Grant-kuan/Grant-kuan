@@ -65,6 +65,7 @@ class Account(AbstractBaseUser, PermissionsMixin):
         validators=[UnicodeUsernameValidator()],
     )
     phone = models.CharField("手机号", max_length=11, unique=True, null=True, blank=True)
+    nickname = models.CharField("昵称", max_length=32, blank=True, default="")
     openid = models.CharField("微信 openid", max_length=64, unique=True, null=True, blank=True)
     unionid = models.CharField("微信 unionid", max_length=64, blank=True, default="")
     created_at = models.DateTimeField("注册时间", default=timezone.now)

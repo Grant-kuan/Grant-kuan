@@ -91,12 +91,20 @@
   text-overflow: ellipsis;
 }
 
-.user-edit {
+.user-actions {
   flex-shrink: 0;
-  padding: 12rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.user-logout {
+  margin-top: 16rpx;
+  padding: 10rpx 28rpx;
   border-radius: var(--app-radius-pill);
-  background: rgba(255, 255, 255, 0.22);
-  font-size: calc(24rpx + 3px);
+  background: rgba(245, 72, 59, 0.22);
+  color: #ffffff;
+  font-size: calc(22rpx + 3px);
 }
 
 /* 统计四宫格 */
