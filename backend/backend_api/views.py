@@ -154,19 +154,19 @@ def app_version(request):
     if request.method != "GET":
         return json_error("请求方法不支持", status=405)
     try:
-        version_code = int(os.environ.get("APP_VERSION_CODE", "118") or 118)
+        version_code = int(os.environ.get("APP_VERSION_CODE", "119") or 119)
     except ValueError:
-        version_code = 118
+        version_code = 119
     force_update = os.environ.get("APP_FORCE_UPDATE", "0").lower() in {"1", "true", "yes"}
     return JsonResponse(
         {
             "versionName": os.environ.get(
-                "APP_VERSION_NAME", "1.1.8"
+                "APP_VERSION_NAME", "1.1.9"
             ).strip(),
             "versionCode": version_code,
             "apkUrl": os.environ.get(
                 "APP_APK_URL",
-                "https://api.zxtselect.com/apk/grant-jizhang-1.1.8.apk",
+                "https://api.zxtselect.com/apk/grant-jizhang-1.1.9.apk",
             ).strip(),
             "releaseNotes": os.environ.get("APP_RELEASE_NOTES", "").strip(),
             "forceUpdate": force_update,
