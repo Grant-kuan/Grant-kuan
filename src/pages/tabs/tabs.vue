@@ -29,26 +29,28 @@
 
     <!-- 统一底部导航 -->
     <view class="flow-tabbar" :style="{ paddingBottom: safeAreaBottom + 'px' }">
-      <view class="tab-item" :class="{ 'tab-item--active': current === 0 }" @click="switchTo(0)">
-        <text class="tab-icon">🏠</text>
-        <text class="tab-label" :class="{ 'tab-label--active': current === 0 }">首页</text>
-      </view>
-      <view class="tab-item" :class="{ 'tab-item--active': current === 1 }" @click="switchTo(1)">
-        <text class="tab-icon">📒</text>
-        <text class="tab-label" :class="{ 'tab-label--active': current === 1 }">账单</text>
-      </view>
-      <view class="tab-add" @click="goAdd">
-        <view class="tab-add__btn">
-          <text class="tab-add__icon">+</text>
+      <view class="flow-tabbar__inner">
+        <view class="tab-item" :class="{ 'tab-item--active': current === 0 }" @click="switchTo(0)">
+          <text class="tab-icon">🏠</text>
+          <text class="tab-label" :class="{ 'tab-label--active': current === 0 }">首页</text>
         </view>
-      </view>
-      <view class="tab-item" :class="{ 'tab-item--active': current === 2 }" @click="switchTo(2)">
-        <text class="tab-icon">📊</text>
-        <text class="tab-label" :class="{ 'tab-label--active': current === 2 }">统计</text>
-      </view>
-      <view class="tab-item" :class="{ 'tab-item--active': current === 3 }" @click="switchTo(3)">
-        <text class="tab-icon">👤</text>
-        <text class="tab-label" :class="{ 'tab-label--active': current === 3 }">我的</text>
+        <view class="tab-item" :class="{ 'tab-item--active': current === 1 }" @click="switchTo(1)">
+          <text class="tab-icon">📒</text>
+          <text class="tab-label" :class="{ 'tab-label--active': current === 1 }">账单</text>
+        </view>
+        <view class="tab-add" @click="goAdd">
+          <view class="tab-add__btn">
+            <text class="tab-add__icon">+</text>
+          </view>
+        </view>
+        <view class="tab-item" :class="{ 'tab-item--active': current === 2 }" @click="switchTo(2)">
+          <text class="tab-icon">📊</text>
+          <text class="tab-label" :class="{ 'tab-label--active': current === 2 }">统计</text>
+        </view>
+        <view class="tab-item" :class="{ 'tab-item--active': current === 3 }" @click="switchTo(3)">
+          <text class="tab-icon">👤</text>
+          <text class="tab-label" :class="{ 'tab-label--active': current === 3 }">我的</text>
+        </view>
       </view>
     </view>
   </view>
@@ -156,6 +158,9 @@ onPullDownRefresh(async () => {
   width: 100%;
   background-color: #e8f0ff;
   border-top: 1px solid #e8ebf0;
+}
+
+.flow-tabbar__inner {
   display: flex;
   align-items: center;
 }
@@ -206,5 +211,14 @@ onPullDownRefresh(async () => {
   color: #ffffff;
   font-size: 28px;
   font-weight: 300;
+}
+
+/* 宽屏下流式顶 / 底栏拉通到整个视口宽度，内层在主题样式里限宽 800 居中 */
+@media (min-width: 768px) {
+  .flow-nav,
+  .flow-tabbar {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+  }
 }
 </style>

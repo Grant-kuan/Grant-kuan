@@ -71,30 +71,48 @@ uni-page-body {
   --app-shadow-float: 0 10rpx 30rpx rgba(39, 61, 100, 0.12);
 }
 
-/* 桌面浏览器预览时使用手机宽度居中，避免页面铺满整个桌面 */
+:root {
+  --app-content-max: 800px;
+}
+
+/* 桌面宽屏（≥768px）：中间内容区居中限宽 800px，导航 / 底栏背景铺满视口、内层控件限宽居中 */
 @media (min-width: 768px) {
+  /* 页面内容主体居中限宽 */
   uni-page-body {
-    width: 100%;
-    max-width: 480px;
+    max-width: var(--app-content-max);
     margin: 0 auto;
     box-shadow: 0 0 32rpx rgba(39, 61, 100, 0.08);
   }
 
-  /* 固定定位元素默认相对视口；需要时显式居中到手机宽度容器 */
-  uni-page-body .nav-bar,
-  uni-page-body .tab-bar,
-  uni-page-body .save-bar,
-  uni-page-body .add-bar,
-  uni-page-body .modal-mask {
-    left: 50% !important;
-    right: auto !important;
-    width: 100%;
-    max-width: 480px;
-    transform: translateX(-50%) !important;
+  /* 固定顶栏 / 底栏：栏本身铺满视口，内层控件限宽居中 */
+  .nav-bar__inner,
+  .tab-bar__inner {
+    max-width: var(--app-content-max);
+    margin: 0 auto;
   }
 
-  uni-page-body .fab {
-    right: calc(50vw - 240px + 36rpx) !important;
+  .save-btn,
+  .add-btn {
+    max-width: var(--app-content-max);
+    margin: 0 auto;
+  }
+
+  /* 流式顶栏 / 底栏：从 800 列内拉通到整个视口宽度（full-bleed），内层再限宽居中 */
+  .flow-nav,
+  .flow-tabbar {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+  }
+
+  .flow-nav .nav-inner,
+  .flow-tabbar .flow-tabbar__inner {
+    max-width: var(--app-content-max);
+    margin: 0 auto;
+  }
+
+  /* 悬浮按钮跟随内容列右缘，而不是贴整个视口右缘 */
+  .fab {
+    right: calc(50vw - 400px + 36rpx) !important;
   }
 }
 

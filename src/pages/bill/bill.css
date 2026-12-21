@@ -158,12 +158,14 @@
 
 .account-modal {
   width: 100%;
+  max-width: 620rpx;
   max-height: 72vh;
   border-radius: 30rpx;
   background: #ffffff;
   padding: 36rpx 32rpx;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .account-modal__head {
@@ -177,6 +179,7 @@
 .account-modal__title {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .account-modal__icon {
@@ -185,12 +188,17 @@
 }
 
 .account-modal__name {
+  min-width: 0;
   color: #1d2b40;
   font-size: 30rpx;
   font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .account-modal__sum {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -378,6 +386,7 @@
 }
 
 .record-sub {
+  display: block;
   margin-top: 6rpx;
   color: #a0a8b5;
   font-size: calc(23rpx + 3px);
@@ -387,6 +396,7 @@
 }
 
 .record-amount {
+  flex-shrink: 0;
   margin-left: 12rpx;
   font-size: calc(30rpx + 3px);
   font-weight: 700;
@@ -488,6 +498,7 @@
 .detail-row__value {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .detail-row__icon {
@@ -496,15 +507,20 @@
 }
 
 .detail-row__text {
+  min-width: 0;
   color: #1d2b40;
   font-size: 27rpx;
   font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* ===== 弹窗内下拉选择（分类 / 账户） ===== */
 .detail-select {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .detail-select__arrow {
