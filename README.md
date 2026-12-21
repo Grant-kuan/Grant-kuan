@@ -107,6 +107,7 @@ Copy-Item .env.example .env
 | `DB_USER` / `DB_PASSWORD` | MySQL 专用用户和密码 |
 | `DB_HOST` / `DB_PORT` | MySQL 地址和端口，端口通常为 `3306` |
 | `DB_CONN_MAX_AGE` | Django 持久连接秒数 |
+| `SESSION_TTL_DAYS` | 登录态有效期（天），默认 3；滑动续期，每次有效请求刷新最后活跃时间，长期不活跃才过期需重新登录 |
 
 先在 MySQL 中创建数据库及专用用户，并授予该用户访问数据库的权限。推荐数据库字符集为 `utf8mb4`。运行配置使用 MySQL；数据库不可连接或配置错误时，Django 不会切换到 SQLite。
 

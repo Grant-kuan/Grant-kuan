@@ -90,6 +90,7 @@ class Account(AbstractBaseUser, PermissionsMixin):
 class ApiToken(models.Model):
     key = models.CharField(primary_key=True, max_length=128, default=generate_token)
     user = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="api_tokens")
+    # 最后活跃时间（兼作签发时间）：鉴权通过时滑动续期刷新；超过有效期未活跃即删除。
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

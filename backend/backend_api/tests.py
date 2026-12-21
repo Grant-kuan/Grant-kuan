@@ -2,6 +2,7 @@ import json
 import os
 import hashlib
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ from django.contrib.sessions.models import Session
 from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client, TestCase
+from django.utils import timezone
 
 from .models import Account, ApiToken, BackendSettings, FinanceSnapshot, FrontendUser
 from . import wechat
@@ -118,6 +120,36 @@ class FrontendApiTests(TestCase):
         self.assertEqual(
             ApiToken.objects.filter(user__phone="13800000004").count(), 2
         )
+
+    def test_expired_token_is_rejected_and_removed(self):
+        # 超过有效期未活跃的令牌：返回 401，并从库中删除，前端按 401 清本地凭据。
+        auth = self.register("13800000031")
+        token_obj = ApiToken.objects.get(key=auth["token"])
+        token_obj.created_at = timezone.now() - timedelta(days=4)
+        token_obj.save(update_fields=["created_at"])
+
+        response = self.client.get(
+            "/api/v1/finance/sync/",
+            **self.auth_headers(auth["token"]),
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(ApiToken.objects.filter(key=auth["token"]).exists())
+
+    def test_active_token_is_renewed_on_each_request(self):
+        # 滑动续期：未过期令牌在每次有效请求后把最后活跃时间刷新为当前时间。
+        auth = self.register("13800000032")
+        token_obj = ApiToken.objects.get(key=auth["token"])
+        stale_at = timezone.now() - timedelta(days=1)
+        token_obj.created_at = stale_at
+        token_obj.save(update_fields=["created_at"])
+
+        response = self.client.get(
+            "/api/v1/finance/sync/",
+            **self.auth_headers(auth["token"]),
+        )
+        self.assertEqual(response.status_code, 200)
+        token_obj.refresh_from_db()
+        self.assertGreaterEqual(token_obj.created_at, timezone.now() - timedelta(seconds=5))
 
     def test_admin_auth_uses_independent_username_and_frontend_login_uses_phone(self):
         account = Account.objects.create_user(

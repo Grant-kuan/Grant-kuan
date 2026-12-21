@@ -4,10 +4,11 @@ import json
 import os
 import re
 import secrets
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from functools import wraps
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -61,9 +62,25 @@ def get_api_user(request):
     if not match:
         return None
     try:
-        return ApiToken.objects.select_related("user").get(key=match.group(1).strip()).user
+        token_obj = ApiToken.objects.select_related("user").get(
+            key=match.group(1).strip()
+        )
     except ApiToken.DoesNotExist:
         return None
+    user = token_obj.user
+    if not user.is_active:
+        return None
+
+    # 会话有效期：距最后活跃超过 SESSION_TTL_DAYS 天即过期，删除该令牌并返回 401；
+    # 未过期则滑动续期——刷新最后活跃时间，活跃用户不掉线，长期不活跃才掉登录。
+    ttl = timedelta(days=settings.SESSION_TTL_DAYS)
+    now = timezone.now()
+    if now - token_obj.created_at > ttl:
+        token_obj.delete()
+        return None
+    token_obj.created_at = now
+    token_obj.save(update_fields=["created_at"])
+    return user
 
 
 def token_required(view):

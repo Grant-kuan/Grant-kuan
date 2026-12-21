@@ -113,6 +113,15 @@ AUTH_PASSWORD_VALIDATORS = [
 WECHAT_APPID = os.environ.get("WECHAT_APPID", "").strip()
 WECHAT_APPSECRET = os.environ.get("WECHAT_APPSECRET", "").strip()
 
+# 登录态有效期（天）：令牌连续多久未活跃即过期。滑动续期——每次有效请求都会
+# 把最后活跃时间向后刷新，长期不活跃才掉登录；过期后前端按 401 清除本地凭据。
+# 留空或非法值时回退默认 3 天。
+try:
+    SESSION_TTL_DAYS = int(os.environ.get("SESSION_TTL_DAYS", "3"))
+except ValueError:
+    SESSION_TTL_DAYS = 3
+SESSION_TTL_DAYS = max(SESSION_TTL_DAYS, 1)
+
 # CORS 跨域来源白名单（逗号分隔，协议+域名，不带路径）。
 # 仅名单内的来源会被回显跨域头；小程序请求不带 Origin，无需配置此项。
 CORS_ALLOWED_ORIGINS = [
