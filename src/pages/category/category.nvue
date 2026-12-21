@@ -298,7 +298,7 @@ function onBack() {
 }
 
 .cat-row {
-  min-height: 120rpx;
+  height: 120rpx;
   flex-direction: row;
   align-items: center;
   border-bottom-width: 1rpx;

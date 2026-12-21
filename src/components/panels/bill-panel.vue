@@ -141,17 +141,55 @@
         </view>
 
         <view class="detail-rows">
+          <!-- 分类：下拉选择 -->
           <view class="detail-row">
             <text class="detail-row__label">分类</text>
-            <view class="detail-row__value">
-              <text class="detail-row__icon">{{ detailRecord.categoryIcon }}</text>
-              <text class="detail-row__text">{{ detailRecord.categoryName }}</text>
+            <view class="detail-select" @click="toggleDropdown('category')">
+              <view class="detail-row__value">
+                <text class="detail-row__icon">{{ editForm.categoryIcon }}</text>
+                <text class="detail-row__text">{{ editForm.categoryName }}</text>
+              </view>
+              <text class="detail-select__arrow" :class="{ 'is-open': activeDropdown === 'category' }">⌄</text>
             </view>
           </view>
+          <view v-if="activeDropdown === 'category'" class="detail-options" @click.stop>
+            <view
+              v-for="category in detailCategories"
+              :key="category.id"
+              class="detail-option"
+              :class="{ 'is-active': editForm.categoryId === category.id }"
+              @click="pickCategory(category.id)"
+            >
+              <text class="detail-option__icon">{{ category.icon }}</text>
+              <text class="detail-option__name">{{ category.name }}</text>
+              <text v-if="editForm.categoryId === category.id" class="detail-option__check">✓</text>
+            </view>
+          </view>
+
+          <!-- 账户：下拉选择 -->
           <view class="detail-row">
             <text class="detail-row__label">账户</text>
-            <text class="detail-row__text">{{ detailRecord.accountName }}</text>
+            <view class="detail-select" @click="toggleDropdown('account')">
+              <view class="detail-row__value">
+                <text class="detail-row__text">{{ editForm.accountName }}</text>
+              </view>
+              <text class="detail-select__arrow" :class="{ 'is-open': activeDropdown === 'account' }">⌄</text>
+            </view>
           </view>
+          <view v-if="activeDropdown === 'account'" class="detail-options" @click.stop>
+            <view
+              v-for="account in store.accounts"
+              :key="account.id"
+              class="detail-option"
+              :class="{ 'is-active': editForm.accountId === account.id }"
+              @click="pickAccount(account.id)"
+            >
+              <text class="detail-option__icon">{{ account.icon }}</text>
+              <text class="detail-option__name">{{ account.name }}</text>
+              <text v-if="editForm.accountId === account.id" class="detail-option__check">✓</text>
+            </view>
+          </view>
+
           <view class="detail-row">
             <text class="detail-row__label">日期</text>
             <text class="detail-row__text">{{ dateLabelWithWeek(detailRecord.date) }}</text>
@@ -160,9 +198,23 @@
             <text class="detail-row__label">商品单号</text>
             <text class="detail-row__text">{{ detailRecord.barcode }}</text>
           </view>
-          <view v-if="detailRecord.note" class="detail-row">
+          <!-- 备注：查看态用文本从首字展示，点击后才进入输入框编辑 -->
+          <view class="detail-row detail-row--note" @click="enterNoteEdit">
             <text class="detail-row__label">备注</text>
-            <text class="detail-row__text">{{ detailRecord.note }}</text>
+            <view class="detail-note-wrap">
+              <input
+                v-if="noteEditing"
+                v-model="editForm.note"
+                class="detail-note-input"
+                maxlength="60"
+                :focus="noteEditing"
+                :cursor="0"
+                placeholder="添加备注（选填）"
+                placeholder-class="detail-note-placeholder"
+                @blur="exitNoteEdit"
+              />
+              <text v-else class="detail-note-text" :class="{ 'detail-note-placeholder': !editForm.note }" lines="1">{{ editForm.note || '添加备注（选填）' }}</text>
+            </view>
           </view>
           <view v-if="detailRecord.createdAt" class="detail-row">
             <text class="detail-row__label">记录时间</text>
@@ -171,11 +223,11 @@
         </view>
 
         <view class="detail-modal__actions">
-          <view class="detail-modal__btn detail-modal__btn--ghost" @click="closeDetail">
-            <text>关闭</text>
-          </view>
           <view class="detail-modal__btn detail-modal__btn--danger" @click="onDeleteRecord">
             <text>删除</text>
+          </view>
+          <view class="detail-modal__btn detail-modal__btn--primary" @click="onSaveRecord">
+            <text>保存</text>
           </view>
         </view>
       </view>
@@ -236,6 +288,7 @@ import {
   monthBalance,
   selectMonth,
   deleteRecord,
+  updateRecord,
   importBills,
 } from '@/utils/store.js'
 import { money, monthLabel, dateLabelWithWeek, currentMonth, noteTime, round2 } from '@/utils/format.js'
@@ -253,6 +306,25 @@ const currentPage = ref(1)
 
 const detailRecord = ref(null)
 const activeAccount = ref(null)
+const activeDropdown = ref('')
+// 备注是否处于输入编辑态：查看态用文本展示，点击后才渲染输入框
+const noteEditing = ref(false)
+// 弹窗编辑表单：分类 / 账户 / 备注，金额日期等保持只读
+const editForm = ref({
+  categoryId: '',
+  categoryName: '',
+  categoryIcon: '',
+  accountId: '',
+  accountName: '',
+  note: '',
+})
+
+/** 弹窗内按收支类型过滤可选分类（支出 / 收入）。 */
+const detailCategories = computed(() =>
+  detailRecord.value
+    ? store.categories.filter((c) => c.type === detailRecord.value.type)
+    : [],
+)
 
 const monthText = computed(() => monthLabel(store.selectedMonth))
 const pickerMonth = computed(() => `${store.selectedMonth}-01`)
@@ -413,12 +485,73 @@ function goAdd() {
   uni.navigateTo({ url: '/pages/add/add' })
 }
 
+function enterNoteEdit() {
+  noteEditing.value = true
+}
+
+function exitNoteEdit() {
+  noteEditing.value = false
+}
+
 function onRecordTap(record) {
   detailRecord.value = record
+  activeDropdown.value = ''
+  noteEditing.value = false
+  editForm.value = {
+    categoryId: record.categoryId,
+    categoryName: record.categoryName,
+    categoryIcon: record.categoryIcon,
+    accountId: record.accountId,
+    accountName: record.accountName,
+    note: record.note,
+  }
 }
 
 function closeDetail() {
   detailRecord.value = null
+  activeDropdown.value = ''
+}
+
+function toggleDropdown(target) {
+  const hasOptions = target === 'category'
+    ? detailCategories.value.length > 0
+    : store.accounts.length > 0
+  if (!hasOptions) return
+  activeDropdown.value = activeDropdown.value === target ? '' : target
+}
+
+function closeDropdown() {
+  activeDropdown.value = ''
+}
+
+function pickCategory(id) {
+  const category = detailCategories.value.find((c) => c.id === id)
+  if (!category) return
+  editForm.value.categoryId = category.id
+  editForm.value.categoryName = category.name
+  editForm.value.categoryIcon = category.icon
+  closeDropdown()
+}
+
+function pickAccount(id) {
+  const account = store.accounts.find((a) => a.id === id)
+  if (!account) return
+  editForm.value.accountId = account.id
+  editForm.value.accountName = account.name
+  closeDropdown()
+}
+
+function onSaveRecord() {
+  const record = detailRecord.value
+  if (!record) return
+  const result = updateRecord(record.id, { ...editForm.value })
+  if (!result.ok) {
+    uni.showToast({ title: result.message, icon: 'none' })
+    return
+  }
+  detailRecord.value = null
+  activeDropdown.value = ''
+  uni.showToast({ title: result.message, icon: 'success' })
 }
 
 function onAccountTap(account) {

@@ -170,6 +170,10 @@
   letter-spacing: 1rpx;
 }
 
+.form-row__input--note {
+  text-align: left;
+}
+
 .scan-btn {
   position: relative;
   margin-left: 16rpx;

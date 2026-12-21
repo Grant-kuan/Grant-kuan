@@ -487,6 +487,93 @@
   font-weight: 600;
 }
 
+/* ===== 弹窗内下拉选择（分类 / 账户） ===== */
+.detail-select {
+  display: flex;
+  align-items: center;
+}
+
+.detail-select__arrow {
+  margin-left: 10rpx;
+  color: #98a1af;
+  font-size: 26rpx;
+  transition: transform 0.2s;
+}
+
+.detail-select__arrow.is-open {
+  transform: rotate(180deg);
+}
+
+.detail-options {
+  margin: 4rpx 0 8rpx;
+  padding: 10rpx 0;
+  border-radius: 16rpx;
+  background: #f7f9fc;
+  max-height: 280rpx;
+  overflow-y: auto;
+}
+
+.detail-option {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 24rpx;
+}
+
+.detail-option.is-active {
+  background: #eef3ff;
+}
+
+.detail-option__icon {
+  font-size: 28rpx;
+  margin-right: 12rpx;
+}
+
+.detail-option__name {
+  flex: 1;
+  color: #1d2b40;
+  font-size: 27rpx;
+}
+
+.detail-option__check {
+  color: #4b79ff;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+/* ===== 备注输入 ===== */
+.detail-note-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-note-input {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+  text-align: left;
+  color: #1d2b40;
+  font-size: 27rpx;
+}
+
+.detail-note-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+  text-align: left;
+  color: #1d2b40;
+  font-size: 27rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.detail-note-placeholder {
+  color: #b7bec8;
+  font-size: 25rpx;
+}
+
 .detail-modal__actions {
   margin-top: 32rpx;
   display: flex;
@@ -517,6 +604,16 @@
 }
 
 .detail-modal__btn--danger text {
+  color: #ffffff;
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.detail-modal__btn--primary {
+  background: #4b79ff;
+}
+
+.detail-modal__btn--primary text {
   color: #ffffff;
   font-size: 29rpx;
   font-weight: 600;

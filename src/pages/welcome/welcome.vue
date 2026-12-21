@@ -9,7 +9,7 @@
       </view>
 
       <view class="welcome-actions">
-        <button class="welcome-button" @click="enterAuth">欢迎使用!  !</button>
+        <button class="welcome-button" @click="enterAuth">欢迎使用！</button>
       </view>
     </view>
   </view>

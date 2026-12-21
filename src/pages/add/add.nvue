@@ -144,7 +144,7 @@
           <text class="form-row__label">备注</text>
           <input
             v-model="form.note"
-            class="form-row__input"
+            class="form-row__input form-row__input--note"
             maxlength="60"
             placeholder="添加备注（选填）"
             placeholder-class="note-placeholder"
@@ -480,7 +480,7 @@ function onBack() {
 }
 
 .select-option {
-  min-height: 80rpx;
+  height: 80rpx;
   padding-left: 16rpx;
   padding-right: 16rpx;
   flex-direction: row;
@@ -493,7 +493,7 @@ function onBack() {
 }
 
 .select-control {
-  min-height: 88rpx;
+  height: 88rpx;
   padding-left: 24rpx;
   padding-right: 24rpx;
   border-radius: 20rpx;
@@ -542,7 +542,7 @@ function onBack() {
 }
 
 .form-row {
-  min-height: 104rpx;
+  height: 104rpx;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -592,6 +592,10 @@ function onBack() {
 
 .form-row__input--barcode {
   margin-left: 16rpx;
+  text-align: left;
+}
+
+.form-row__input--note {
   text-align: left;
 }
 

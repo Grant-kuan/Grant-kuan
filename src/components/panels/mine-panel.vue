@@ -17,14 +17,18 @@
               <view class="menu-row menu-row--vertical">
                 <view class="menu-account">
                   <text class="menu-label">当前账号</text>
-                  <text class="menu-count menu-count--account">{{ currentUsername }}</text>
+                  <text
+                    class="menu-count menu-count--account"
+                    :class="{ 'login-link': !isLoggedIn }"
+                    @click="goLogin"
+                  >{{ currentUsername }}</text>
                 </view>
               </view>
             </view>
           </view>
           <text class="user-motto">{{ store.profile.motto || '记录每一笔，掌控每一天' }}</text>
         </view>
-        <view class="user-actions">
+        <view v-if="isLoggedIn" class="user-actions">
           <view class="user-logout" @click="logout">
             <text>退出登录</text>
           </view>
@@ -191,6 +195,7 @@ const accountBalanceInput = ref('')
 const accountIconInput = ref('💰')
 const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
 
+const isLoggedIn = computed(() => Boolean(auth.currentUser))
 const currentUsername = computed(() => {
   const user = auth.currentUser
   if (!user) return '未登录'
@@ -198,6 +203,11 @@ const currentUsername = computed(() => {
   return sessionName || user.phone || '微信用户'
 })
 const avatarText = computed(() => currentUsername.value)
+
+function goLogin() {
+  if (isLoggedIn.value) return
+  uni.navigateTo({ url: '/pages/auth/auth' })
+}
 const currentVersion = getCurrentVersion()
 
 const apkFileName = computed(

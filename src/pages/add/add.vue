@@ -140,7 +140,7 @@
           <text class="form-row__label">备注</text>
           <input
             v-model="form.note"
-            class="form-row__input"
+            class="form-row__input form-row__input--note"
             maxlength="60"
             placeholder="添加备注（选填）"
             placeholder-class="note-placeholder"

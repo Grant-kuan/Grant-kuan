@@ -8,10 +8,14 @@
             <text class="user-avatar__text">{{ avatarText.slice(0, 1) }}</text>
           </view>
           <view class="user-info">
-            <text class="user-account">{{ currentUsername }}</text>
+            <text
+              class="user-account"
+              :class="{ 'login-link': !isLoggedIn }"
+              @click="goLogin"
+            >{{ currentUsername }}</text>
             <text class="user-motto" lines="1">{{ store.profile.motto || '记录每一笔，掌控每一天' }}</text>
           </view>
-          <view class="user-actions">
+          <view v-if="isLoggedIn" class="user-actions">
             <view class="user-logout" @click="logout">
               <text class="user-logout__text">退出登录</text>
             </view>
@@ -185,6 +189,7 @@ const accountBalanceInput = ref('')
 const accountIconInput = ref('💰')
 const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
 
+const isLoggedIn = computed(() => Boolean(auth.currentUser))
 const currentUsername = computed(() => {
   const user = auth.currentUser
   if (!user) return '未登录'
@@ -192,6 +197,11 @@ const currentUsername = computed(() => {
   return sessionName || user.phone || '微信用户'
 })
 const avatarText = computed(() => currentUsername.value)
+
+function goLogin() {
+  if (isLoggedIn.value) return
+  uni.navigateTo({ url: '/pages/auth/auth' })
+}
 const currentVersion = getCurrentVersion()
 
 const apkFileName = computed(
@@ -377,6 +387,11 @@ function logout() {
   color: #ffffff;
   font-size: 30rpx;
   font-weight: 700;
+}
+
+.user-account.login-link {
+  color: #ffe082;
+  text-decoration: underline;
 }
 
 .user-motto {

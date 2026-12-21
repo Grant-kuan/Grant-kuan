@@ -316,6 +316,15 @@
   font-size: calc(26rpx + 3px);
 }
 
+.menu-row--vertical.is-clickable {
+  cursor: pointer;
+}
+
+.menu-count--account.login-link {
+  color: #4b79ff;
+  text-decoration: underline;
+}
+
 .menu-label {
   flex: 1;
   color: #f5483bc2;

@@ -488,7 +488,6 @@ function onBack() {
 }
 
 .group-count {
-  min-width: 36rpx;
   height: 36rpx;
   padding-left: 10rpx;
   padding-right: 10rpx;

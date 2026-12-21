@@ -421,7 +421,7 @@ function onBack() {
 }
 
 .select-option {
-  min-height: 80rpx;
+  height: 80rpx;
   padding-left: 16rpx;
   padding-right: 16rpx;
   flex-direction: row;
@@ -434,7 +434,7 @@ function onBack() {
 }
 
 .select-control {
-  min-height: 88rpx;
+  height: 88rpx;
   padding-left: 24rpx;
   padding-right: 24rpx;
   border-radius: 20rpx;
@@ -496,9 +496,9 @@ function onBack() {
 
 .word-count {
   margin-top: 12rpx;
-  align-self: flex-end;
   color: #b6bdc9;
   font-size: 21rpx;
+  text-align: right;
 }
 
 /* ===== 选项卡 ===== */
@@ -511,7 +511,7 @@ function onBack() {
 }
 
 .option-row {
-  min-height: 108rpx;
+  height: 108rpx;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;

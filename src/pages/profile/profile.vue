@@ -25,17 +25,17 @@
            <!-- 账号与上下文 -->
       <view class="section">
         <view class="menu-card app-card account-context-card">
-          <view class="menu-row menu-row--vertical">
+          <view class="menu-row menu-row--vertical" :class="{ 'is-clickable': !isLoggedIn }" @click="goLogin">
             <view class="menu-account">
               <text class="menu-label">当前账号</text>
-              <text class="menu-count menu-count--account">{{ currentUsername }}</text>
+              <text :class="['menu-count menu-count--account', { 'login-link': !isLoggedIn }]">{{ currentUsername }}</text>
             </view>
           </view>
         </view>
       </view>
           <text class="user-motto">{{ store.profile.motto || '记录每一笔，掌控每一天' }}</text>
         </view>
-        <view class="user-actions">
+        <view class="user-actions" v-if="isLoggedIn">
           <view class="user-logout" @click="logout">
             <text>退出登录</text>
           </view>
@@ -212,6 +212,7 @@ const accountBalanceInput = ref('')
 const accountIconInput = ref('💰')
 const accountIcons = ['💵', '💳', '💬', '🔵', '🏦', '💰', '🪙']
 
+const isLoggedIn = computed(() => Boolean(auth.currentUser))
 const currentUsername = computed(() => {
   const user = auth.currentUser
   if (!user) return '未登录'
@@ -336,6 +337,11 @@ function removeAccount() {
 
 function goNotes() {
   uni.navigateTo({ url: '/pages/notes/notes' })
+}
+
+function goLogin() {
+  if (isLoggedIn.value) return
+  uni.navigateTo({ url: '/pages/auth/auth' })
 }
 
 function logout() {

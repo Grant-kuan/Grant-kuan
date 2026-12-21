@@ -270,7 +270,7 @@ function goNotes() {
 }
 
 .home-header__inner {
-  min-height: 112rpx;
+  height: 112rpx;
   padding-left: 30rpx;
   padding-right: 30rpx;
   flex-direction: row;
@@ -671,7 +671,7 @@ function goNotes() {
 }
 
 .record-row {
-  min-height: 116rpx;
+  height: 116rpx;
   flex-direction: row;
   align-items: center;
   border-bottom-width: 1rpx;

@@ -349,6 +349,46 @@ export function deleteRecord(id) {
   return { ok: true, message: '已删除该笔账目' }
 }
 
+/**
+ * 更新一笔账单的分类 / 账户 / 备注（金额、日期、单号、收支类型保持不变）。
+ * 切换账户时：先把金额从旧账户余额回滚，再入账到新账户，避免余额错配。
+ */
+export function updateRecord(id, payload = {}) {
+  const index = store.records.findIndex((r) => r.id === id)
+  if (index < 0) return { ok: false, message: '记录不存在' }
+  const record = store.records[index]
+
+  const category = getCategory(payload.categoryId)
+  const account = getAccount(payload.accountId)
+  if (!category) return { ok: false, message: '请选择分类' }
+  if (!account) return { ok: false, message: '请选择账户' }
+  if (category.type !== record.type) return { ok: false, message: '分类与收支类型不一致' }
+
+  const note = String(payload.note || '').trim()
+
+  // 账户发生变更：回滚旧账户 → 入账新账户
+  if (account.id !== record.accountId) {
+    const oldAccount = getAccount(record.accountId)
+    if (oldAccount) {
+      oldAccount.balance = round2(
+        Number(oldAccount.balance || 0) + (record.type === 'income' ? -record.amount : record.amount),
+      )
+    }
+    account.balance = round2(
+      Number(account.balance || 0) + (record.type === 'income' ? record.amount : -record.amount),
+    )
+  }
+
+  record.categoryId = category.id
+  record.categoryName = category.name
+  record.categoryIcon = category.icon
+  record.accountId = account.id
+  record.accountName = account.name
+  record.note = note
+  persist()
+  return { ok: true, message: '已保存修改', record }
+}
+
 export function addMonthlyBudget(month, amount) {
   const value = round2(amount)
   if (!Number.isFinite(value) || value <= 0) {

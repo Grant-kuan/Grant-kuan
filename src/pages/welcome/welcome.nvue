@@ -45,8 +45,8 @@ function enterAuth() {
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  padding-left: 56rpx;
-  padding-right: 56rpx;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
   padding-top: 120rpx;
   padding-bottom: 72rpx;
 }
@@ -70,7 +70,6 @@ function enterAuth() {
 .welcome-kicker__text {
   color: #ffffff;
   font-size: 22rpx;
-  letter-spacing: 4rpx;
 }
 
 .welcome-title {
@@ -92,7 +91,7 @@ function enterAuth() {
 }
 
 .welcome-button {
-  width: 100%;
+  width: 670rpx;
   height: 96rpx;
   border-width: 2rpx;
   border-style: solid;
@@ -107,5 +106,6 @@ function enterAuth() {
   color: #ffffff;
   font-size: 39rpx;
   font-weight: 700;
+  text-align: center;
 }
 </style>
