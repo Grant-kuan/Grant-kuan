@@ -106,7 +106,7 @@ class FinanceSnapshot(models.Model):
         verbose_name="用户",
     )
     data = models.JSONField("前端数据", default=dict)
-    updated_at = models.DateTimeField("更新时间", auto_now=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True, db_index=True)
 
     class Meta:
         verbose_name = "数据存储"
