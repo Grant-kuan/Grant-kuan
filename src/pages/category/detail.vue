@@ -52,8 +52,8 @@
     </view>
 
     <!-- 记录详情弹窗 -->
-    <view v-if="detailRecord" class="detail-mask" @click.self="closeDetail">
-      <view class="detail-modal">
+    <view v-if="detailRecord" class="detail-mask" @click="closeDetail">
+      <view class="detail-modal" @click.stop>
         <view class="detail-modal__head">
           <text class="detail-modal__type">{{ detailRecord.type === 'income' ? '收入' : '支出' }}</text>
           <text :class="['detail-modal__amount', detailRecord.type]">

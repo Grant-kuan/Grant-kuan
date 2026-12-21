@@ -128,8 +128,8 @@
     </view>
 
     <!-- 分类管理弹窗 -->
-    <view v-if="showCategoryDialog" class="modal-mask" @click.self="showCategoryDialog = false">
-      <view class="modal">
+    <view v-if="showCategoryDialog" class="modal-mask" @click="showCategoryDialog = false">
+      <view class="modal" @click.stop>
         <view class="modal-head">
           <text class="modal-title">笔记分类管理</text>
           <text class="modal-close" @click="showCategoryDialog = false">×</text>

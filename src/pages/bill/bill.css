@@ -431,6 +431,20 @@
   border-bottom: 1rpx solid #edf0f4;
 }
 
+.detail-modal__head-right {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.detail-modal__close {
+  margin-left: 20rpx;
+  color: #98a1af;
+  font-size: 32rpx;
+  line-height: 1;
+  padding: 8rpx;
+}
+
 .detail-modal__type {
   color: #5b6678;
   font-size: 26rpx;

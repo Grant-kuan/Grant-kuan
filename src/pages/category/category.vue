@@ -64,8 +64,8 @@
     </view>
 
     <!-- 新增分类弹窗 -->
-    <view v-if="showDialog" class="modal-mask" @click.self="showDialog = false">
-      <view class="modal">
+    <view v-if="showDialog" class="modal-mask" @click="showDialog = false">
+      <view class="modal" @click.stop>
         <view class="modal-head">
           <text class="modal-title">新增{{ activeType === 'expense' ? '支出' : '收入' }}分类</text>
           <text class="modal-close" @click="showDialog = false">×</text>

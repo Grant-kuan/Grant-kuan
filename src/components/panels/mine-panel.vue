@@ -108,8 +108,8 @@
     </scroll-view>
 
     <!-- 账户详情 -->
-    <view v-if="selectedAccount" class="modal-mask" @click.self="closeAccountDetail">
-      <view class="modal">
+    <view v-if="selectedAccount" class="modal-mask" @click="closeAccountDetail">
+      <view class="modal" @click.stop>
         <view class="modal-head">
           <text class="modal-title">账户详情</text>
           <text class="modal-close" @click="closeAccountDetail">×</text>
@@ -128,8 +128,8 @@
     </view>
 
     <!-- 新增/编辑账户 -->
-    <view v-if="showAccountForm" class="modal-mask" @click.self="closeAccountForm">
-      <view class="modal">
+    <view v-if="showAccountForm" class="modal-mask" @click="closeAccountForm">
+      <view class="modal" @click.stop>
         <view class="modal-head">
           <text class="modal-title">{{ editingAccountId ? '编辑账户' : '新增账户' }}</text>
           <text class="modal-close" @click="closeAccountForm">×</text>

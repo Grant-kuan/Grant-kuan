@@ -131,13 +131,16 @@
     </view>
 
     <!-- 明细弹窗 -->
-    <view v-if="detailRecord" class="detail-mask" @click.self="closeDetail">
-      <view class="detail-modal">
+    <view v-if="detailRecord" class="detail-mask" @click="closeDetail">
+      <view class="detail-modal" @click.stop>
         <view class="detail-modal__head">
           <text class="detail-modal__type">{{ detailRecord.type === 'income' ? '收入' : '支出' }}</text>
-          <text :class="['detail-modal__amount', detailRecord.type]">
-            {{ detailRecord.type === 'income' ? '+' : '-' }}¥{{ money(detailRecord.amount) }}
-          </text>
+          <view class="detail-modal__head-right">
+            <text :class="['detail-modal__amount', detailRecord.type]">
+              {{ detailRecord.type === 'income' ? '+' : '-' }}¥{{ money(detailRecord.amount) }}
+            </text>
+            <text class="detail-modal__close" @click="closeDetail">✕</text>
+          </view>
         </view>
 
         <view class="detail-rows">
@@ -234,8 +237,8 @@
     </view>
 
     <!-- 账户本月流水弹窗（只读） -->
-    <view v-if="activeAccount" class="account-mask" @click.self="closeAccountModal">
-      <view class="account-modal">
+    <view v-if="activeAccount" class="account-mask" @click="closeAccountModal">
+      <view class="account-modal" @click.stop>
         <view class="account-modal__head">
           <view class="account-modal__title">
             <text class="account-modal__icon">{{ activeAccount.icon }}</text>
