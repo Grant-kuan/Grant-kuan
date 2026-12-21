@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from django.db.models import OuterRef, Subquery
+from django.db.models import F, Func, IntegerField, OuterRef, Subquery, Value
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
@@ -78,15 +78,44 @@ class FinanceSnapshotAdmin(admin.ModelAdmin):
         css = {"all": ("backend_api/finance_snapshot.css",)}
         js = ("backend_api/finance_snapshot.js",)
 
+    def get_queryset(self, request):
+        # 列表页不回传大 JSON 全文：各分类条目数由数据库侧 JSON_LENGTH 算成注解，
+        # 摘要直接读注解值；完整 data 仅在详情页（change 视图）按需读取。
+        qs = super().get_queryset(request).select_related("user")
+
+        for key, alias in (
+            ("accounts", "cnt_accounts"),
+            ("categories", "cnt_categories"),
+            ("records", "cnt_records"),
+            ("notes", "cnt_notes"),
+        ):
+            qs = qs.annotate(
+                **{
+                    alias: Func(
+                        F("data"),
+                        Value("$." + key),
+                        function="JSON_LENGTH",
+                        output_field=IntegerField(),
+                    )
+                }
+            )
+        # 列表不回传大 JSON；完整 data 在详情页读取。
+        return qs.only("id", "user", "updated_at")
+
     @admin.display(description="数据概览")
     def snapshot_summary(self, obj):
-        data = obj.data if isinstance(obj.data, dict) else {}
+        counts = {
+            "accounts": getattr(obj, "cnt_accounts", 0) or 0,
+            "categories": getattr(obj, "cnt_categories", 0) or 0,
+            "records": getattr(obj, "cnt_records", 0) or 0,
+            "notes": getattr(obj, "cnt_notes", 0) or 0,
+        }
         return format_html(
             "账户 {} · 分类 {} · 账单 {} · 备忘录 {}",
-            len(data.get("accounts", [])) if isinstance(data.get("accounts"), list) else 0,
-            len(data.get("categories", [])) if isinstance(data.get("categories"), list) else 0,
-            len(data.get("records", [])) if isinstance(data.get("records"), list) else 0,
-            len(data.get("notes", [])) if isinstance(data.get("notes"), list) else 0,
+            counts["accounts"],
+            counts["categories"],
+            counts["records"],
+            counts["notes"],
         )
 
     @admin.display(description="前端数据")
