@@ -217,8 +217,9 @@
 }
 
 .account-modal__list {
-  flex: 1;
+  height: 56vh;
   margin-top: 12rpx;
+  overflow: hidden;
 }
 
 .account-record {

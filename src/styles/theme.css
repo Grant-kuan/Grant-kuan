@@ -184,3 +184,19 @@ button[disabled],
   cursor: not-allowed;
 }
 
+/* 全站隐藏滚动条，仍保留滚动能力（H5） */
+html,
+body,
+uni-page-body,
+uni-page-body * {
+  scrollbar-width: none !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+uni-page-body::-webkit-scrollbar,
+uni-page-body *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+}
+
