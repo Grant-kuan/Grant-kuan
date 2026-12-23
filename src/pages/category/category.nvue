@@ -46,6 +46,9 @@
             </view>
           </view>
           <view class="cat-actions">
+            <view class="cat-edit" @click.stop="openEdit(category)">
+              <text class="cat-edit__text">✏️</text>
+            </view>
             <text class="cat-detail">明细 ›</text>
             <view class="cat-delete" @click.stop="remove(category)">
               <text class="cat-delete__text">🗑</text>
@@ -73,7 +76,7 @@
     <view v-if="showDialog" class="modal-mask" @click="showDialog = false">
       <view class="modal" @click.stop>
         <view class="modal-head">
-          <text class="modal-title">新增{{ activeType === 'expense' ? '支出' : '收入' }}分类</text>
+          <text class="modal-title">{{ editingId ? '编辑' : '新增' }}{{ activeType === 'expense' ? '支出' : '收入' }}分类</text>
           <text class="modal-close" @click="showDialog = false">×</text>
         </view>
 
@@ -113,7 +116,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, addCategory, deleteCategory, recordsOfMonth, categoryUsageCount } from '@/utils/store.js'
+import { store, addCategory, updateCategory, deleteCategory, recordsOfMonth, categoryUsageCount } from '@/utils/store.js'
 import { money, round2 } from '@/utils/format.js'
 import { homeUrl } from '@/utils/route.js'
 import {
@@ -125,6 +128,7 @@ import {
 
 const activeType = ref('expense')
 const showDialog = ref(false)
+const editingId = ref('')
 const form = reactive({ name: '', icon: '📦' })
 
 const emojiOptions = [
@@ -155,13 +159,24 @@ function amountOf(categoryId) {
 }
 
 function openDialog() {
+  editingId.value = ''
   form.name = ''
   form.icon = activeType.value === 'income' ? '💰' : '📦'
   showDialog.value = true
 }
 
+function openEdit(category) {
+  editingId.value = category.id
+  form.name = category.name
+  form.icon = category.icon
+  showDialog.value = true
+}
+
 function save() {
-  const result = addCategory({ name: form.name, icon: form.icon, type: activeType.value })
+  const payload = { name: form.name, icon: form.icon }
+  const result = editingId.value
+    ? updateCategory(editingId.value, payload)
+    : addCategory({ ...payload, type: activeType.value })
   uni.showToast({ title: result.message, icon: result.ok ? 'success' : 'none' })
   if (result.ok) showDialog.value = false
 }
@@ -374,6 +389,19 @@ function onBack() {
   margin-right: 18rpx;
 }
 
+.cat-edit {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 30rpx;
+  background-color: #f6f8fb;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+}
+
+.cat-edit__text {
+  font-size: 28rpx;
+}
 .cat-delete {
   width: 60rpx;
   height: 60rpx;

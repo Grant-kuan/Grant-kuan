@@ -118,6 +118,17 @@
   margin-right: 18rpx;
 }
 
+.cat-edit {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: #f6f8fb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(28rpx + 3px);
+  margin-right: 18rpx;
+}
 .cat-delete {
   width: 60rpx;
   height: 60rpx;

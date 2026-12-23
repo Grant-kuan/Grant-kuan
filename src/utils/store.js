@@ -421,6 +421,20 @@ export function addCategory({ name, icon, type } = {}) {
   return { ok: true, message: '分类已添加', category }
 }
 
+export function updateCategory(id, { name, icon } = {}) {
+  const category = getCategory(id)
+  const trimmedName = String(name || '').trim()
+  if (!category) return { ok: false, message: '分类不存在' }
+  if (!trimmedName) return { ok: false, message: '请输入分类名称' }
+  if (store.categories.some((c) => c.id !== id && c.name === trimmedName && c.type === category.type)) {
+    return { ok: false, message: '该分类已存在' }
+  }
+  category.name = trimmedName
+  category.icon = String(icon || category.icon).trim() || category.icon
+  persist()
+  return { ok: true, message: '分类已更新', category }
+}
+
 export function deleteCategory(id) {
   const index = store.categories.findIndex((c) => c.id === id)
   if (index < 0) return { ok: false, message: '分类不存在' }
